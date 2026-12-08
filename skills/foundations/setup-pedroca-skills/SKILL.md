@@ -1,6 +1,7 @@
 ---
 name: setup-pedroca-skills
-description: Onboard a repository to the Pedroca Skills framework — configure config/akashic.toml (vault.path = "docs"), establish harness-native akashic-mcp verification, and set up the OKF v0.2 artifact spine and AGENTS.md rules. Run once before first use of the framework.
+description: Onboard a repository to Pedroca Skills (`config/akashic.toml`, OKF v0.2 vault, `AGENTS.md`, and global hygiene).
+disable-model-invocation: true
 ---
 
 # Setup Pedroca Skills
@@ -220,9 +221,10 @@ Agent reliability comes mostly from the substrate the agent runs on. Before you 
 
 Global instruction files, global skill catalogs, and global MCP server configs are loaded on every turn across every repository. Keep that fixed startup budget lean so sessions stay out of the **Dumb Zone** (ADR-0002, ADR-0003):
 
-1. **Core Global Skills + On-Demand Packs (`scripts/agent_skill_pack.py`):**
-   - Keep only universal workflow skills (target `<= 20`: spine, TDD, review, PR, handoff, Herdr, Akashic, research, triage, babysit-pr, debugging, verification, `writing-for-agents`, `asd-ste100`) in `~/.agents/skills/`.
-   - Store domain packs (`android`, `aws`, `design`, `engineering-extra`, `utilities`) under `~/.agents/skill-packs/` and link them per repository only where needed:
+1. **Two-Axis Skill Placement (`disable-model-invocation: true` + `scripts/agent_skill_pack.py`):**
+   - **User-invoked slash commands (`disable-model-invocation: true`):** Keep globally in `~/.agents/skills/` — they load **0 prompt tokens** in compliant harnesses while remaining one `/<name>` keystroke away in every repository (`ask-pedroca`, `babysit-pr`, `to-spec`, `to-tickets`, `triage`, `research`, `retro`, `setup-pedroca-skills`, `teach`, `wayfinder`, etc.).
+   - **Model-invocable core skills:** Keep only universal workflow and guardrail skills (target `<= 16`: `akashic-cli`, `asd-ste100`, `code-review`, `context7-mcp`, `diagnosing-bugs`, `grill-with-docs`, `handoff`, `herdr`, `herdr-orchestration`, `implement`, `pr`, `tdd`, `verification-planning`, `writing-for-agents`) globally in `~/.agents/skills/`.
+   - **Model-invocable domain packs:** Store domain-specific skills that agents *should* auto-load inside matching repositories (`android`, `aws`, `design`, `engineering-extra`) under `~/.agents/skill-packs/` so they cost 0 tokens outside those repos and link them per repository only where needed:
      ```bash
      python3 setup-pedroca-skills/scripts/agent_skill_pack.py list
      python3 setup-pedroca-skills/scripts/agent_skill_pack.py link android /path/to/repo

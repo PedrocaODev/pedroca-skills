@@ -1,6 +1,7 @@
 ---
 name: simplify
-description: Simplifies code for clarity without changing behavior. Use for readability, maintainability, and complexity reduction after behavior is understood.
+description: Simplify code structure for clarity and maintainability without changing observable behavior.
+disable-model-invocation: true
 ---
 
 # Code Simplification

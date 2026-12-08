@@ -19,16 +19,22 @@ def get_packs(packs_dir: str) -> dict[str, list[str]]:
         return {}
     packs: dict[str, list[str]] = {}
     for entry in sorted(os.listdir(packs_dir)):
+        if entry.startswith("."):
+            continue
         full = os.path.join(packs_dir, entry)
         if os.path.isdir(full):
-            packs[entry] = sorted(os.listdir(full))
+            packs[entry] = [s for s in sorted(os.listdir(full)) if not s.startswith(".")]
     return packs
 
 
 def cmd_list(args: argparse.Namespace) -> int:
     skills_dir, packs_dir = resolve_dirs(args.home)
     packs = get_packs(packs_dir)
-    core_count = len(os.listdir(skills_dir)) if os.path.isdir(skills_dir) else 0
+    core_count = (
+        len([s for s in os.listdir(skills_dir) if not s.startswith(".")])
+        if os.path.isdir(skills_dir)
+        else 0
+    )
     print(f"Core skills (~/.agents/skills/): {core_count}")
     if not packs:
         print("No skill packs found.")
@@ -56,6 +62,8 @@ def cmd_link(args: argparse.Namespace) -> int:
     linked = 0
     skipped = 0
     for skill in sorted(os.listdir(pack_dir)):
+        if skill.startswith("."):
+            continue
         src = os.path.join(pack_dir, skill)
         dst = os.path.join(target_skills_dir, skill)
         if os.path.lexists(dst):
