@@ -39,7 +39,7 @@ That's it. An ADR can be a single paragraph. The value is in recording *that* a 
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`) — useful when decisions are revisited
+- **Status** frontmatter (`proposed | active | deprecated | superseded`) — useful when decisions are revisited. To reverse a decision, write a new ADR that declares `supersedes` on the old one and set the old one to `status: superseded` (lint rule `L006` checks the pair). Retire a decision with no successor as `status: deprecated`. Never leave reversed guidance `active`: agents follow what they read.
 - **Considered Options** — only when the rejected alternatives are worth remembering
 - **Consequences** — only when non-obvious downstream effects need to be called out
 

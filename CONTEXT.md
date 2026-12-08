@@ -51,3 +51,21 @@ _Avoid_: Checkpoint, compaction, memory dump
 **Verification Gate**:
 A deterministic pass/fail checkpoint (`Stage 1` inside a Lane, `Stage 2` on the integration branch, or a `runner` subagent check) that requires an explicit `VERDICT: PASSED` before dependent work proceeds.
 _Avoid_: Test step, sanity check, QA phase
+
+### Execution Modes & Context Discipline
+
+**Execution Mode**:
+How a unit of work runs: a **Deterministic Workflow** (script or fixed command chain), a **Ralph Loop**, or an **Interactive Session** (human-in-the-loop design or diagnosis).
+_Avoid_: Run type, agent mode
+
+**Ralph Loop**:
+A stateless loop that runs one Ticket per fresh agent process, keeps state only on disk, and commits only after the test gate passes.
+_Avoid_: Autonomous agent, background worker, overnight agent
+
+**Execution Role**:
+The tool budget class of an agent: **Act Role** (`read`, `write`, `edit`, `bash`), **Verify Role** (Act without mutating tools), or **Discovery Role** (may attach targeted MCP servers).
+_Avoid_: Agent tier, permission level
+
+**Dumb Zone**:
+Context utilization above about 40% of the window, where reasoning quality degrades; the trigger to compact, hand off, or reset.
+_Avoid_: Context limit, token cap

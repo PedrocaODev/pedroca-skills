@@ -11,6 +11,7 @@ Onboard this repository to the Pedroca Skills framework and scaffold the per-rep
 2. **Akashic MCP Server Verification & Invariants** — explains why `akashic-mcp` must be enabled and verified, guiding the active harness to enforce it via native lifecycle hooks or fallback workspace rules (`AGENTS.md`) and Git `pre-commit` hooks.
 3. **External Tracker & Docs Adapters (Opt-in)** — defaults to the local Akashic Vault (`docs/`); offers opt-in adapters for external issue trackers (GitHub Issues, GitLab, Linear, Jira) and documentation tools (Notion, Confluence) only when explicitly requested.
 4. **Agent Guidelines Integration** — records the workflow spine and artifact pointers in `AGENTS.md` or `CLAUDE.md`.
+5. **Substrate Readiness Checklist** — confirms the toolchain, test wall, feedback loop, and security boundary before autonomous Execution Modes (Ralph Loops) are enabled.
 
 ---
 
@@ -87,6 +88,7 @@ Rather than injecting ad-hoc checks into individual skills, configure enforcemen
 - **Harnesses with session hooks**: Add a session startup check verifying `which akashic` and `akashic lint --strict`.
 - **Workspace Rule Fallback (`AGENTS.md`)**: Document the requirement in your root agent instructions so any agent working in the repository queries `akashic graph` and validates artifacts with `akashic lint --strict`.
 - **Git Pre-commit Hook**: Add `akashic lint --strict` to verify artifact integrity on commit.
+- **Tool Budget per Execution Role**: Every MCP server attached to an agent loads its tool schemas into context on every turn. Register MCP servers (`akashic`, `context7`, `rea`) only on Discovery Role agents (`oracle`, `librarian`, `research`, `council`). Give Act Role agents (`fixer`, `craftsman`, Ralph Loop workers) `read`, `write`, `edit`, and `bash` only; they reach the graph through the CLI (`akashic graph query|explain|blast-radius`). Give Verify Role agents (`runner`, `code-review`, `evaluator`) the same set without mutating tools. Use the harness's native mechanism (agent-definition `tools:` lists, per-agent MCP configuration, Plan/Act mode).
 
 ---
 
@@ -192,5 +194,21 @@ This repository uses the Pedroca Skills framework:
 - **Artifact Store**: OKF v0.2 in `docs/` (`docs/adr/`, `docs/specs/`, `docs/tickets/<topic>/`).
 - **Scaffolding**: Deterministic scaffolding via `python3 setup-pedroca-skills/scripts/okf_bootstrap.py {adr,spec,ticket}`.
 - **Integrity Gate**: Validate artifact changes with `akashic lint --strict`.
-- **Architecture & Symbol Queries**: Query `.akashic/code_graph.db` using `akashic graph` and MCP tools before wide codebase reads.
+- **Architecture & Symbol Queries**: Query `.akashic/code_graph.db` using the `akashic graph` CLI before wide codebase reads; Discovery Role agents may use the `akashic` MCP tools instead.
+- **Context Hygiene**: Stay below ~40% context utilization; reset between Research, Plan, and Implement. Feed back only exit status and failing diagnostics. Verify doc claims against live source before acting on them.
+- **Verification**: The authoring context never approves its own change. A human signs off on the diff and test seams before merge.
 ```
+
+Keep this section short. When an agent repeats a mistake, prefer a lint rule, test, or directory rule over a new line here (see step 6).
+
+---
+
+### 6. Substrate Readiness Checklist
+
+Agent reliability comes mostly from the substrate the agent runs on. Before you enable Ralph Loops or other unattended Execution Modes, confirm each item and report the ones that fail:
+
+1. **Reproducible toolchain** — one pinned, documented command installs the toolchain and one runs the build (`mise`, `nix`, `uv`, lockfile, or devcontainer). Agent, CI, and human run the same commands.
+2. **Fast deterministic test wall** — the test gate runs locally without network flakiness, is fast enough to run on every iteration, and its failures can be compacted to exit status plus failing diagnostics. A repository that fails this item is not eligible for Ralph Loops.
+3. **Lehrwerkstatt feedback** — every recurring agent mistake becomes a durable artifact the next run reads: a lint rule, a test, a directory rule, or a skill edit. The debugging trail stays in shared artifacts (Vault, PR threads), not in private chat.
+4. **Active un-learning** — when guidance is reversed, the successor ADR declares `supersedes` and the predecessor gets `status: superseded`. Guidance retired with no successor gets `status: deprecated`. OKF has no `archived` status.
+5. **Lethal Trifecta broken** — no agent run combines private data, untrusted content (issue text, fetched pages, third-party binaries), and an external network channel. Remove at least one of the three at the OS or network layer (sandbox, allow-list proxy, credential replacement), not with a prompt instruction.

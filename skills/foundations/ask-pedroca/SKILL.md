@@ -94,21 +94,49 @@ Specialized tools and procedures that operate outside the main linear flow:
 
 ---
 
+## Execution Mode Routing
+
+Before starting work, pick the **Execution Mode** with the first matching rule:
+
+1. **Steps and order known in advance, each with a checkable output** (scaffold an artifact, compile a DAG, run a lint) → **Deterministic Workflow**: run the script or command chain (`okf_bootstrap.py`, `compile_dag.py`). Use no agent loop.
+2. **A queue of well-specified Tickets, each with acceptance criteria and a test gate** (bugfix queue, repetitive migration) → **Ralph Loop**: one Ticket per fresh process, state only on disk, a test gate before every commit, and an iteration cap.
+3. **Exploratory, ambiguous, or design-heavy work** → **Interactive Session**: `grill-with-docs`, `diagnosing-bugs`, `wayfinder`, or `improve-codebase-architecture`, with the phase discipline below.
+4. **None of the rules match cleanly** → the work is under-specified. Run an Interactive Session until it can be written as Tickets.
+
+Before choosing a Ralph Loop, confirm the repository has a fast deterministic test wall (`setup-pedroca-skills` substrate checklist).
+
+### Verification Sovereignty
+
+- **No self-approval**: the context that wrote a change never approves it. Approval comes from exit codes and a fresh-context Verify Role (`runner`, then `code-review`).
+- **Human sign-off**: before a merge to the default branch, a human reads the diff and checks that the tests exercise real behavior at a public seam, not a mock of the code under test.
+
+### Tool Budget
+
+- **Act Role** (`fixer`, `craftsman`, Ralph Loop workers): `read`, `write`, `edit`, `bash`. Structural lookups go through the CLI (`akashic graph query|explain|blast-radius`). No MCP servers attached.
+- **Verify Role** (`runner`, `code-review`, `evaluator`): the Act Role budget minus mutating tools.
+- **Discovery Role** (`oracle`, `librarian`, `research`, `council`): may attach the targeted MCP servers (`akashic`, `context7`, `rea`) the question needs.
+
+---
+
 ## Context Hygiene & Phase Boundaries
 
-### The Smart Zone
-Large language models reason with peak sharpness within a context budget known as the **smart zone** (~150k tokens on modern frontier models). As context approaches or exceeds this window, reasoning fidelity declines and edge-case hallucination increases.
+### The 40% Ceiling
+Reasoning quality drops well before the context window is full. Keep a session below about **40% context utilization**; above it is the **Dumb Zone**. Measure utilization as a fraction of the window, not as a fixed token count.
 
-Keep linear discovery phases (`grill-with-docs` → `to-spec` → `to-tickets`) in a single unbroken context when possible, but observe the smart zone limit. Once tickets are generated, clear the session or delegate execution to isolated Lanes.
+Work in **R.P.I.** phases: Research → Plan → Implement. At each phase boundary, write the output to a durable artifact (research note, `Spec`, `Ticket`, `Handoff`) and start the next phase in fresh context. Once Tickets exist, clear the session or delegate execution to isolated `Lane`s.
+
+### Context Rules
+- **Compact errors**: tool output that comes back to an agent holds only the exit status and the smallest failing diagnostics. Passing output and full logs stay out of context; write them to a file and pass the path.
+- **Primary Source Rule**: an agent that read a doc inherits the doc's staleness. Verify `Spec`, ADR, `Ticket`, and `Handoff` claims against live code, tests, and command output before acting on them. When they disagree, report the disagreement; the primary source wins unless the doc records a deliberate migration target.
 
 ### Phase Boundary Operations
-When reaching the end of a phase or approaching the ~150k token limit, transition using one of five deliberate operations:
+At a phase boundary, or when the session nears the 40% ceiling, transition using one of five deliberate operations:
 
-1. **Continue**: Maintain the current session window. Use when the smart zone has ample headroom and the subsequent step directly builds on conversational context.
-2. **Clear** (`/clear`): Completely reset the session context window. Use when moving from planning to implementation (`to-tickets` → `implement`); the tickets in the `Vault` are self-contained and prior conversational tokens are disposable.
-3. **Handoff** (`/handoff`): Write a structured transition document (`/tmp/handoff-*.md`). Use when moving work to a different repository worktree, passing context across CLI harnesses, or when the `Orchestrator` produces a `Kickoff Brief` for a `Lane`.
-4. **Compact** (`/compact`): Condense conversational state to reclaim token headroom when a long-running design session exceeds ~150k tokens but cannot yet be fully written into a `Spec` or `Ticket`.
-5. **Specialist Subagent** (`invoke_subagent`): Delegate a self-contained, bounded task to an in-session `Specialist Subagent` (`fixer`, `craftsman`, `runner`, `integrator`, `librarian`, `evaluator`, `oracle`, `council`). This preserves the `Orchestrator` context while running specialized implementation, verification, or research tasks.
+1. **Continue**: Keep the current session. Use when utilization is well below 40% and the next step builds directly on the conversation.
+2. **Clear** (`/clear`): Reset the session. Use when moving from planning to implementation (`to-tickets` → `implement`); the Tickets in the `Vault` are self-contained and the prior conversation is disposable.
+3. **Handoff** (`/handoff`): Write a structured transition document (`/tmp/handoff-*.md`). Use when moving work to a different worktree or harness, or when the `Orchestrator` produces a `Kickoff Brief` for a `Lane`.
+4. **Compact** (`/compact`): Condense the conversation to recover headroom when a design session nears the 40% ceiling but its output cannot yet be written into a `Spec` or `Ticket`.
+5. **Specialist Subagent** (`invoke_subagent`): Delegate a self-contained, bounded task to an in-session `Specialist Subagent` (`fixer`, `craftsman`, `runner`, `integrator`, `librarian`, `evaluator`, `oracle`, `council`). The subagent returns a distilled result, which keeps the `Orchestrator` context lean.
 
 ---
 

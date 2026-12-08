@@ -30,6 +30,7 @@
   - [4. Harness Integration](#4-harness-integration)
 - [Verification Gates & Test Suite](#verification-gates--test-suite)
 - [Standards & Conventions](#standards--conventions)
+- [Architecture Decisions](#architecture-decisions)
 
 ---
 
@@ -374,6 +375,24 @@ All 42 tests in `tests/` pass with zero warnings, covering:
 2. **Deterministic Verification Gates**: No lane or task is marked complete without an explicit `VERDICT: PASSED` returned by test execution.
 3. **Strict Forward-Only Dependencies**: Tickets only declare blocking edges (`depends_on`) against completed or lower-phase prerequisites. Cycles are strictly forbidden.
 4. **Unambiguous Specifications**: Text contracts, briefs, and error messages conform to ASD-STE100 principles for zero-hallucination agent interpretation.
+5. **Tool Budget by Execution Role**: Act Role agents (`fixer`, `craftsman`, Ralph Loop workers) get `read`, `write`, `edit`, and `bash`, and reach the code graph through the `akashic graph` CLI. Only Discovery Role agents (`oracle`, `librarian`, `research`) attach MCP servers.
+6. **Context Hygiene**: Sessions stay below ~40% context utilization and reset between Research, Plan, and Implement. Agents receive only exit status and failing diagnostics, never passing logs. Doc claims are verified against live source before they drive a change.
+7. **Verification Sovereignty**: The context that wrote a change never approves it. A human reads the diff and the test seams before merge.
+8. **Substrate First**: Ralph Loops run only in repositories with a reproducible toolchain and a fast deterministic test wall, and no agent run combines private data, untrusted content, and an open network channel.
+
+---
+
+## Architecture Decisions
+
+The framework's doctrine lives in the repository Vault as OKF v0.2 ADRs:
+
+| ADR | Decision |
+|---|---|
+| [`0001`](docs/adr/0001-pedroca-skills-akashic-herdr-architecture.md) | Akashic Vault as artifact store; `herdr-orchestration` owns multi-lane work, `/implement` owns single-scope execution. |
+| [`0002`](docs/adr/0002-tool-budget-by-execution-role.md) | Tool budget set by Execution Role: minimal Act tools, targeted Discovery MCP. |
+| [`0003`](docs/adr/0003-context-hygiene-contract.md) | 40% context ceiling, R.P.I. phase resets, error compaction, Primary Source Rule. |
+| [`0004`](docs/adr/0004-execution-mode-routing-and-verification-sovereignty.md) | Deterministic Workflow vs. Ralph Loop vs. Interactive Session routing; no self-approval; human diff and test-seam sign-off. |
+| [`0005`](docs/adr/0005-substrate-first-onboarding.md) | Substrate readiness before autonomy, *Lehrwerkstatt* feedback, active un-learning, Lethal Trifecta boundary. |
 
 ---
 

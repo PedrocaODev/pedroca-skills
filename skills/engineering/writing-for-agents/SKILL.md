@@ -26,6 +26,8 @@ Every document and pointer you add spends one of two budgets:
 
 Material reached only through a pointer escapes context load at the price of the pointer's own line; material with no pointer at all rides entirely on cognitive load.
 
+**Tool schemas are context load too.** Every MCP server attached to an agent puts its tool schemas in the window on every turn, the same way an always-loaded description does. A document that an implementation or verification agent runs should state its lookups as CLI commands it can run through `bash` (`akashic graph explain <symbol>`), so the agent works with a minimal toolset. Name MCP tools only in documents run by discovery agents, where structural retrieval earns its weight.
+
 ## Information hierarchy
 
 A document is built from two content types — **steps** (the ordered actions the agent performs) and **reference** (definitions, rules, facts consulted on demand) — that mix freely: all steps (a recipe), all reference (a review's rules, this skill), or both. The core decision is where each piece sits on the **information hierarchy**, a ladder ranked by how immediately the agent needs the material:
