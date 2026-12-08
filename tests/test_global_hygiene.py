@@ -71,6 +71,15 @@ def test_agent_skill_pack_list_link_unlink_and_restore(tmp_path: Path):
 def test_verify_global_budget_json_and_zero_secret_leak(tmp_path: Path):
     fake_home = tmp_path / "home"
     (fake_home / ".agents" / "skills" / "tdd").mkdir(parents=True)
+    (fake_home / ".agents" / "skills" / "tdd" / "SKILL.md").write_text(
+        "---\nname: tdd\ndescription: TDD workflow\n---\n", encoding="utf-8"
+    )
+    (fake_home / ".agents" / "skills" / "retro").mkdir(parents=True)
+    (fake_home / ".agents" / "skills" / "retro" / "SKILL.md").write_text(
+        "---\nname: retro\ndescription: Retro\ndisable-model-invocation: true\n---\n",
+        encoding="utf-8",
+    )
+    (fake_home / ".agents" / "skills" / ".system").mkdir(parents=True)
     (fake_home / ".claude").mkdir(parents=True)
     (fake_home / ".gemini" / "config").mkdir(parents=True)
 
@@ -109,7 +118,9 @@ def test_verify_global_budget_json_and_zero_secret_leak(tmp_path: Path):
 
     data = json.loads(proc.stdout)
     assert data["instructions"]["~/.agents/AGENTS.md"]["lines"] == 2
-    assert data["skills"]["total"] == 1
+    assert data["skills"]["total"] == 2
+    assert data["skills"]["model_invocable"] == 1
+    assert data["skills"]["user_invoked_only"] == 1
     assert data["mcp_servers"]["claude"] == ["akashic"]
     assert data["mcp_servers"]["gemini"] == ["akashic"]
     assert data["claude_hooks"]["count"] == 3

@@ -81,14 +81,34 @@ skills_dir = os.path.join(target_home, ".agents/skills")
 skill_total = 0
 skill_dirs = 0
 skill_symlinks = 0
+skill_model_invocable = 0
+skill_user_invoked_only = 0
 if os.path.isdir(skills_dir):
     for name in sorted(os.listdir(skills_dir)):
+        if name.startswith("."):
+            continue
         full = os.path.join(skills_dir, name)
         skill_total += 1
         if os.path.islink(full):
             skill_symlinks += 1
         elif os.path.isdir(full):
             skill_dirs += 1
+        skill_md = os.path.join(full, "SKILL.md")
+        user_only = False
+        if os.path.isfile(skill_md):
+            with open(skill_md, "r", encoding="utf-8", errors="ignore") as f:
+                lines = f.read().splitlines()
+            if lines and lines[0].strip() == "---":
+                for line in lines[1:]:
+                    if line.strip() == "---":
+                        break
+                    if line.strip().lower() == "disable-model-invocation: true":
+                        user_only = True
+                        break
+        if user_only:
+            skill_user_invoked_only += 1
+        else:
+            skill_model_invocable += 1
 
 def read_mcp_keys(rel_path):
     full = os.path.join(target_home, rel_path)
@@ -119,6 +139,8 @@ report = {
         "total": skill_total,
         "directories": skill_dirs,
         "symlinks": skill_symlinks,
+        "model_invocable": skill_model_invocable,
+        "user_invoked_only": skill_user_invoked_only,
     },
     "mcp_servers": {
         "claude": claude_mcp,
@@ -140,7 +162,11 @@ else:
         sym = f" -> {v['symlink_target']}" if v["is_symlink"] else ""
         status = f"{v['lines']} lines, {v['bytes']} bytes" if v["exists"] else "MISSING"
         print(f"  {k}: {status}{sym}")
-    print(f"Global Skills (~/.agents/skills/): {skill_total} total ({skill_dirs} dirs, {skill_symlinks} symlinks)")
+    print(
+        f"Global Skills (~/.agents/skills/): {skill_total} total "
+        f"({skill_model_invocable} model-invocable, {skill_user_invoked_only} user-invoked-only; "
+        f"{skill_dirs} dirs, {skill_symlinks} symlinks)"
+    )
     print(f"Claude MCP Servers (~/.claude.json): {', '.join(claude_mcp) if claude_mcp else '(none)'}")
     print(f"Gemini MCP Servers (~/.gemini/config/mcp_config.json): {', '.join(gemini_mcp) if gemini_mcp else '(none)'}")
     print(f"Claude Active Hooks (~/.claude/settings.json): {len(hook_keys)} ({', '.join(hook_keys) if hook_keys else 'none'})")

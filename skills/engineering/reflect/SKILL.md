@@ -1,6 +1,7 @@
 ---
 name: reflect
-description: Review recent work, find repeated workflow patterns, and suggest reusable skills, agents, commands, config changes, or playbooks. Use when the user asks to learn from past sessions, improve recurring workflows, or identify what should be turned into reusable agent instructions.
+description: Review recent sessions to find repeated workflow patterns and propose reusable agent assets.
+disable-model-invocation: true
 ---
 
 # Reflect

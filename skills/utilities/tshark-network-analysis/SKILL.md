@@ -1,6 +1,7 @@
 ---
 name: tshark-network-analysis
-description: Analyzes pcap/pcapng capture files using tshark (Wireshark CLI) for defensive network forensics, traffic inspection, protocol statistics, and troubleshooting. Metadata-first, bounded, read-only.
+description: Analyze PCAP/PCAPNG network captures with tshark for read-only forensics and troubleshooting.
+disable-model-invocation: true
 ---
 
 # tshark-network-analysis

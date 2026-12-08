@@ -1,6 +1,7 @@
 ---
 name: setup-pre-commit
-description: Set up git pre-commit hooks that run the repo's code-quality tooling (formatters, linters, static analysis, type checks, tests) for any language or framework. Use when the user wants pre-commit hooks, commit-time quality gates, or to configure the pre-commit framework, Husky, lint-staged, or lefthook.
+description: Configure git pre-commit hooks for any language's format, lint, typecheck, and test gates.
+disable-model-invocation: true
 ---
 
 # Setup Pre-Commit Hooks
