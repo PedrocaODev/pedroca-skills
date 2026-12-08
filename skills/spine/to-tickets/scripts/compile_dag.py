@@ -552,52 +552,6 @@ def _get_lane_config_classes():
         )
 
 
-def _patch_orchestrator_receipt_verification() -> None:
-    """Ensure LaneOrchestrator.verify_lane_receipt correctly rejects missing /implement."""
-    try:
-        _get_lane_config_classes()
-        from subagent.orchestrator import (
-            LaneOrchestrator,
-            _VERDICT_PATTERN,
-            _WORKFLOW_PATTERN,
-        )
-
-        orig_verify = LaneOrchestrator.verify_lane_receipt
-
-        @staticmethod
-        def patched_verify_lane_receipt(
-            lane: Any, receipt_content: str
-        ) -> tuple[bool, str]:
-            verdict_match = _VERDICT_PATTERN.search(receipt_content)
-            if not verdict_match or verdict_match.group(1).strip().upper() != "PASSED":
-                return False, "Stage 1 verification failed: missing or failed VERDICT"
-
-            if LaneOrchestrator.is_implementation_lane(lane):
-                workflow_match = _WORKFLOW_PATTERN.search(receipt_content)
-                if not workflow_match:
-                    return (
-                        False,
-                        "Stage 1 rejected: implementation lane did not execute /implement workflow",
-                    )
-                wf_text = workflow_match.group(1).strip().lower()
-                if "without implement" in wf_text or (
-                    "/implement" not in wf_text and not wf_text.startswith("implement")
-                ):
-                    return (
-                        False,
-                        "Stage 1 rejected: implementation lane did not execute /implement workflow",
-                    )
-
-            return True, "Stage 1 verification passed"
-
-        LaneOrchestrator.verify_lane_receipt = patched_verify_lane_receipt
-    except Exception:
-        pass
-
-
-_patch_orchestrator_receipt_verification()
-
-
 def to_lane_configs(dag_dict: dict[str, Any]) -> list[Any]:
     """Convert a compiled DAG dictionary into a flat list of LaneConfig instances."""
     LaneConfig, LaneType = _get_lane_config_classes()

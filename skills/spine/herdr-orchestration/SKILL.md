@@ -347,6 +347,9 @@ fi
 herdr agent prompt "$LANE" "$PROMPT" --wait --timeout 600000 &
 ```
 
+#### Unattended Ralph Lanes
+For a well-specified, test-gated `ready-for-agent` Ticket or issue that should run without supervision (overnight, or on API credits instead of the interactive quota), dispatch the lane pane with `scripts/ralph_lane.sh` instead of an agent prompt. It spawns one fresh agent process per iteration, gates each iteration on `tools/verify.sh`, commits checkpoints, and writes the Completion Receipt with `WORKFLOW: ralph`. Read [`RALPH.md`](RALPH.md) before the first Ralph lane in a repo: it covers the `tools/verify.sh` prerequisite, routing, `--sandbox` for untrusted input, and the `Stop` hook for interactive lanes.
+
 ### 3.3 Event-Driven Lifecycle Monitoring & Blocked State Trapping
 Track active lane agents using the event-driven status watcher [`subagent/watcher.py`](subagent/watcher.py) combined with the harness reactive event listener or background watcher task. This replaces manual polling loops with real-time socket events (`pane.agent_status_changed`).
 
@@ -414,9 +417,9 @@ fi
 Validate the Completion Receipt contents against the verification rules defined in `LaneOrchestrator.verify_lane_receipt` in [`subagent/orchestrator.py`](subagent/orchestrator.py):
 - Extract `VERDICT` (must match `PASSED`).
 - **Enforce Implementation Workflow Gate**: For implementation lanes (`type: "implementation"` or `"implement"` in `required_skills`), inspect the `WORKFLOW` field:
-  - Must be present and declare an implementation workflow containing `implement` (case-insensitive, e.g. `WORKFLOW: /implement` or `WORKFLOW: implement`).
-  - If missing or does not contain `implement`, reject Stage 1 Verification Gate:
-    `"Stage 1 rejected: implementation lane did not execute /implement workflow"`.
+  - Must be present and start with an implementation workflow name, `implement` or `ralph` (case-insensitive, e.g. `WORKFLOW: /implement`, `WORKFLOW: implement`, or `WORKFLOW: ralph`).
+  - If missing or not starting with one of them, reject Stage 1 Verification Gate:
+    `"Stage 1 rejected: implementation lane did not execute /implement or ralph workflow"`.
   - Non-implementation lanes (`docs`, `research`, `chore` without `implement` skill) pass on `VERDICT: PASSED` without requiring `WORKFLOW: implement`.
 - Extract list of commits created (`git -C "$WORKTREE_DIR" log --oneline "$BASE_BRANCH..$LANE_BRANCH"`).
 - Extract modified files list.
@@ -558,6 +561,7 @@ Would you like to remove the child worktree workspaces and delete temporary lane
 ## Safety & Coordination Rules
 
 - **Strict Boundary Enforcement**: Always specify allowed file path boundaries in each Lane's Kickoff Brief. Reject lane changes outside assigned paths.
+- **Sandbox Untrusted Input**: Run lanes that consume external issues, third-party PR diffs, or scraped data inside `scripts/sandbox_lane.sh` (`ralph_lane.sh --sandbox`; `ai-jail` when installed, else `bwrap`). See [`RALPH.md`](RALPH.md).
 - **Never Force Push**: Never run `git push --force` or modify remote branches without explicit user instructions.
 - **Preserve User Focus**: Pass `--no-focus` when creating worktree workspaces or panes so the user's active cursor is not hijacked.
 - **Clean Handshake**: Always verify `/tmp/handoff-...-result.md` Completion Receipt existence and parse `VERDICT` before advancing to dependent DAG phases.
