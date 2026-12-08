@@ -83,6 +83,7 @@ Every change must pass through deterministic verification:
 1. **Read-Only Verification Gate (`runner`)**:
    - Delegate test and build execution to the `runner` subagent (Tier: Routine Execution Tier).
    - Run typechecking, targeted unit tests regularly during slicing, and the full scope test suite before completion.
+   - When the repo has `tools/verify.sh` (template: `herdr-orchestration/scripts/verify_template.sh`), it is the full-suite command. Pass its compact output to `fixer` as-is: it is silent on pass and prints only the first failing block on failure.
    - The gate requires a deterministic verdict: `runner` must report `VERDICT: PASSED`.
 2. **Two-Attempt Remediation Limit**:
    - If `runner` reports `VERDICT: FAILED`, provide the failure diagnostics to `fixer` for Attempt 1.

@@ -244,7 +244,7 @@ WORKFLOW: implement
         receipt = "VERDICT: PASSED\nCOMMITS: 1234"
         ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt)
         assert ok is False
-        assert msg == "Stage 1 rejected: implementation lane did not execute /implement workflow"
+        assert msg == "Stage 1 rejected: implementation lane did not execute /implement or ralph workflow"
 
     def test_implementation_lane_wrong_workflow_fails(self) -> None:
         lane = LaneConfig(
@@ -255,7 +255,27 @@ WORKFLOW: implement
         receipt = "VERDICT: PASSED\nWORKFLOW: ad-hoc-manual-coding"
         ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt)
         assert ok is False
-        assert msg == "Stage 1 rejected: implementation lane did not execute /implement workflow"
+        assert msg == "Stage 1 rejected: implementation lane did not execute /implement or ralph workflow"
+
+    @pytest.mark.parametrize(
+        "workflow",
+        ["ralph", "- **WORKFLOW**: ralph", "`/implement`", "Implement (TDD slices)"],
+    )
+    def test_implementation_lane_accepts_implement_or_ralph(self, workflow: str) -> None:
+        lane = LaneConfig(name="core", lane_type=LaneType.IMPLEMENTATION, description="Core")
+        line = workflow if workflow.startswith("-") else f"WORKFLOW: {workflow}"
+        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\n{line}")
+        assert ok is True
+
+    @pytest.mark.parametrize(
+        "workflow",
+        ["manual edits without implement", "skipped ralph, edited by hand", "ralphish",
+         "implement-skipped", "ralph-bypassed"],
+    )
+    def test_workflow_must_start_with_accepted_name(self, workflow: str) -> None:
+        lane = LaneConfig(name="core", lane_type=LaneType.IMPLEMENTATION, description="Core")
+        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\nWORKFLOW: {workflow}")
+        assert ok is False
 
 
 class TestTicketDAGLoading:

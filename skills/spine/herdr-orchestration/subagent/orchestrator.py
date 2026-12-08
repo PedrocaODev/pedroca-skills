@@ -22,6 +22,13 @@ _VERDICT_PATTERN = re.compile(
 _WORKFLOW_PATTERN = re.compile(
     r"(?:^|\n)\s*(?:[-*]\s+)?(?:\*\*)?WORKFLOW(?:\*\*)?:\s*(.+)"
 )
+# Workflows accepted for implementation lanes: interactive /implement, or the stateless
+# ralph loop (scripts/ralph_lane.sh), which gates every iteration on tools/verify.sh.
+# The WORKFLOW value must start with one of them ("/implement ...", "`ralph`").
+IMPLEMENTATION_WORKFLOWS = ("implement", "ralph")
+_IMPLEMENTATION_WORKFLOW_PATTERN = re.compile(
+    r"^[\s`*/]*(?:%s)(?![\w-])" % "|".join(IMPLEMENTATION_WORKFLOWS), re.IGNORECASE
+)
 
 
 class LaneType(str, Enum):
@@ -200,10 +207,11 @@ class LaneOrchestrator:
 
         if LaneOrchestrator.is_implementation_lane(lane):
             workflow_match = _WORKFLOW_PATTERN.search(receipt_content)
-            if not workflow_match or "implement" not in workflow_match.group(1).lower():
+            workflow = workflow_match.group(1) if workflow_match else ""
+            if not _IMPLEMENTATION_WORKFLOW_PATTERN.match(workflow):
                 return (
                     False,
-                    "Stage 1 rejected: implementation lane did not execute /implement workflow",
+                    "Stage 1 rejected: implementation lane did not execute /implement or ralph workflow",
                 )
 
         return True, "Stage 1 verification passed"

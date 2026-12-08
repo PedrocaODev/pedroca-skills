@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_LOCK_PATH = Path("/home/pedrogoncalves/.agents/.skill-lock.json")
+SKILL_LOCK_PATH = Path.home() / ".agents" / ".skill-lock.json"
 
 RETIRED_SKILL_PATHS = [
     "setup-matt-pocock-skills",

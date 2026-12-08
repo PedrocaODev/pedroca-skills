@@ -50,7 +50,8 @@ Evaluate session friction across these six categories:
    - Classify the issue strictly:
      - **Mechanical violations** (fixed syntactic patterns, banned APIs, import shapes, file organization rules) must become deterministic checks: linter rules, AST checks, or pre-commit hooks.
      - **Judgement calls** (cross-file architectural consistency, public API design, semantic clarity) belong in `CODING_STANDARDS.md` or architectural decision records in `docs/adr/`.
-   - Never write a prose rule for a mechanical violation that a linter can enforce.
+   - Write a check, not a prose rule, for a mechanical violation that a linter can enforce.
+   - Apply the **ratchet** (below) to every mistake in this category.
 
 4. **Steering Hygiene (`AGENTS.md` / Workspace Rules)**:
    - Are instructions in `AGENTS.md` or workspace rules bloated, redundant, or acting as no-ops?
@@ -72,7 +73,26 @@ Evaluate session friction across these six categories:
    - Did missing test seams prevent fast, deterministic reproduction of defects?
    - If shallow modules, coupling leaks, or missing test boundaries blocked progress, recommend `improve-codebase-architecture`.
 
-### 4. Present Findings
+### 4. Apply the Ratchet
+
+A **ratchet** turns a repeated agent mistake into a deterministic check, so the mistake cannot recur silently. Steering prose relies on model compliance; a check fails the run.
+
+A mistake is a **repeat** when any of these is true:
+- A prose rule in `AGENTS.md`, `CLAUDE.md`, workspace rules, or `CODING_STANDARDS.md` already covers it. The agent read that rule and made the mistake anyway.
+- Git history shows an earlier fix for the same mistake (`git log --grep "<keyword>"`, `git log -S "<pattern>"`).
+- A previous `/code-review` report or Completion Receipt names it.
+- It occurs twice in the target session.
+
+For every repeat, the actionable fix is a check, in this order of preference:
+1. A linter rule in the repo's existing linter (`ruff`, `eslint`, `ktlint`, `detekt`, `clippy`, `gdlint`), or a custom `akashic lint` constraint for Vault documents.
+2. A step in `tools/verify.sh`, a pre-commit hook (`setup-pre-commit`), or a structural test (directory layout, banned import, banned call in a hot path).
+3. A Claude Code hook (`PostToolUse` for a fast per-edit check, `Stop` for the full gate; see `herdr-orchestration/RALPH.md`).
+
+The same fix deletes the prose rule that the check replaces. A repeat that no check can express (a judgement call) moves to `CODING_STANDARDS.md` or an ADR, where `code-review` reads it; it does not grow `AGENTS.md`.
+
+Completion criterion: every repeat has a check diff (or a stated reason why no check can express it) and a matching prose deletion.
+
+### 5. Present Findings
 
 Output candidate findings ranked by severity and return on investment (ROI). For each finding, provide:
 
@@ -80,6 +100,7 @@ Output candidate findings ranked by severity and return on investment (ROI). For
 2. **Observation**: Concrete evidence from the session logs (tool call, error output, or wasted turn).
 3. **Root Cause**: Why the friction occurred (missing pointer, absent linter, bloated steering, or missing seam).
 4. **Actionable Fix**: Concrete diff, configuration change, or shell command to implement the fix immediately.
+5. **Ratchet**: `repeat` (with the evidence that makes it one) or `first occurrence`. For a repeat, the fix is the check and the prose deletion from step 4.
 
 ---
 

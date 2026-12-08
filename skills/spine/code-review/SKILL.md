@@ -83,6 +83,12 @@ Present the three reports under `## Standards`, `## Spec`, and `## Complexity` h
 
 End with a one-line summary: total actionable findings per axis, each axis's status (`pass`, `fail`, `unknown`, or `skipped` as applicable), and the worst issue _within each axis_ (if any). Don't pick a single winner across axes — that is the reranking the separation exists to prevent.
 
+### 6. Ratchet repeats
+
+After the summary, add a `## Ratchet` section. A **ratchet** turns a repeated mistake into a deterministic check. Mark a hard Standards violation a **repeat** when a prose rule in `AGENTS.md`, `CLAUDE.md`, or `CODING_STANDARDS.md` already covers it, or when git history shows an earlier fix for it (`git log --grep "<keyword>"`, `git log -S "<pattern>"`). For each repeat, name the check that would have caught it (a linter rule, a `tools/verify.sh` step, a pre-commit hook, an `akashic lint` constraint, or a structural test) and the prose line that the check replaces. Judgement-call smells are never repeats: they stay review findings. With no repeats, write `Ratchet: none`.
+
+The ratchet is a recommendation list. It does not change the axis counts or statuses, and the review does not implement it; `/retro` or a follow-up ticket does.
+
 ## Why three axes
 
 A change can pass some axes and fail another:

@@ -1,6 +1,7 @@
 ---
 name: babysit-pr
 description: Watch an existing PR, route CI failures through fix/review/integrate loops, and optionally merge on green when explicitly requested.
+disable-model-invocation: true
 ---
 
 # Purpose
