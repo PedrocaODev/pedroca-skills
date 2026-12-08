@@ -12,6 +12,7 @@ Onboard this repository to the Pedroca Skills framework and scaffold the per-rep
 3. **External Tracker & Docs Adapters (Opt-in)** — defaults to the local Akashic Vault (`docs/`); offers opt-in adapters for external issue trackers (GitHub Issues, GitLab, Linear, Jira) and documentation tools (Notion, Confluence) only when explicitly requested.
 4. **Agent Guidelines Integration** — records the workflow spine and artifact pointers in `AGENTS.md` or `CLAUDE.md`.
 5. **Substrate Readiness Checklist** — confirms the toolchain, test wall, feedback loop, and security boundary before autonomous Execution Modes (Ralph Loops) are enabled.
+6. **Global Harness Hygiene & Skill Packs** — keeps global instruction files slim, moves heavy MCP servers to on-demand profiles, partitions global skills into a core set plus per-repo packs, and wires deterministic safety hooks.
 
 ---
 
@@ -212,3 +213,33 @@ Agent reliability comes mostly from the substrate the agent runs on. Before you 
 3. **Lehrwerkstatt feedback** — every recurring agent mistake becomes a durable artifact the next run reads: a lint rule, a test, a directory rule, or a skill edit. The debugging trail stays in shared artifacts (Vault, PR threads), not in private chat.
 4. **Active un-learning** — when guidance is reversed, the successor ADR declares `supersedes` and the predecessor gets `status: superseded`. Guidance retired with no successor gets `status: deprecated`. OKF has no `archived` status.
 5. **Lethal Trifecta broken** — no agent run combines private data, untrusted content (issue text, fetched pages, third-party binaries), and an external network channel. Remove at least one of the three at the OS or network layer (sandbox, allow-list proxy, credential replacement), not with a prompt instruction.
+
+---
+
+### 7. Global Harness Hygiene & Skill Packs
+
+Global instruction files, global skill catalogs, and global MCP server configs are loaded on every turn across every repository. Keep that fixed startup budget lean so sessions stay out of the **Dumb Zone** (ADR-0002, ADR-0003):
+
+1. **Core Global Skills + On-Demand Packs (`scripts/agent_skill_pack.py`):**
+   - Keep only universal workflow skills (target `<= 20`: spine, TDD, review, PR, handoff, Herdr, Akashic, research, triage, babysit-pr, debugging, verification, `writing-for-agents`, `asd-ste100`) in `~/.agents/skills/`.
+   - Store domain packs (`android`, `aws`, `design`, `engineering-extra`, `utilities`) under `~/.agents/skill-packs/` and link them per repository only where needed:
+     ```bash
+     python3 setup-pedroca-skills/scripts/agent_skill_pack.py list
+     python3 setup-pedroca-skills/scripts/agent_skill_pack.py link android /path/to/repo
+     python3 setup-pedroca-skills/scripts/agent_skill_pack.py unlink android /path/to/repo
+     ```
+2. **On-Demand MCP Profiles:**
+   - Remove heavy domain MCP servers (such as `rea` or `aws-mcp`) from global harness configs (`~/.claude.json`, `~/.gemini/config/mcp_config.json`).
+   - Store them as `0600` opt-in profiles under `~/.agents/mcp-profiles/*.json` and load them per session (`claude --mcp-config ~/.agents/mcp-profiles/claude-rea.json`) or via a repository `.mcp.json`.
+3. **Slim Global Instructions & Harness Isolation:**
+   - Keep `~/.agents/AGENTS.md` to `<= 60` lines of cross-harness rules only (Main Clauses, Instruction Precedence, 2-Attempt Verification Gate, Tooling Hygiene, Communication).
+   - Keep harness-specific deltas (Claude Code inference/subagent routing in `~/.claude/CLAUDE.md`, Antigravity Hydrogen routing in `~/.gemini/GEMINI.md`) isolated so Claude-only rules do not leak into Codex or OpenCode.
+   - Move large domain rule blocks (such as AWS Agent Toolkit guidance) into on-demand skills (`~/.agents/skill-packs/aws/aws-core/SKILL.md`).
+4. **Global Safety Hooks & Quota Defaults (`scripts/pretool_safety_guard.sh`):**
+   - Wire `pretool_safety_guard.sh` on `PreToolUse` (`Bash`) alongside `stop_verify_gate.sh` (`Stop`, opt-in via `CLAUDE_VERIFY_ON_STOP=1`) and Herdr's `SessionStart` state hook.
+   - Default routine interactive coding sessions to a balanced workhorse model (`sonnet`) while keeping `code-reviewer` and `Plan` on frontier reasoning (`opus`) and `runner`/`librarian` on fast tiers (`haiku`).
+5. **Measure Global Budget (`scripts/verify_global_budget.sh`):**
+   - Snapshot before global edits and verify reductions deterministically without printing env or secret values:
+     ```bash
+     bash setup-pedroca-skills/scripts/verify_global_budget.sh --json
+     ```

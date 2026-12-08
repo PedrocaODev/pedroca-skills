@@ -342,9 +342,10 @@ python3 skills/spine/to-tickets/scripts/compile_dag.py \
 ```
 
 ### 4. Harness Integration
-`pedroca-skills` integrates natively across coding harnesses (such as Antigravity CLI, Cursor, Claude Code) and Herdr:
+`pedroca-skills` integrates natively across coding harnesses (such as Antigravity CLI, Cursor, Claude Code, Codex, OpenCode) and Herdr:
 - **Skills CLI (skill.sh)**: Install directly into your agent environment using `npx skills add PedrocaODev/pedroca-skills`.
-- **Coding Harnesses**: Load skills directly or symlink them into your harness's configured skills directory (e.g. `${HOME}/.agents/skills` or repository `.agents/skills`).
+- **Core Global + On-Demand Skill Packs**: Keep `<= 20` universal workflow skills in `~/.agents/skills/` and link domain packs (`android`, `aws`, `design`, `engineering-extra`, `utilities`) per repository using `skills/foundations/setup-pedroca-skills/scripts/agent_skill_pack.py` to avoid global startup prompt bloat.
+- **Global Context Budget & Guardrails**: Audit startup instruction/skill/MCP overhead with `skills/foundations/setup-pedroca-skills/scripts/verify_global_budget.sh`, keep heavy domain MCP servers in opt-in `~/.agents/mcp-profiles/*.json`, and wire `skills/foundations/setup-pedroca-skills/scripts/pretool_safety_guard.sh` alongside `stop_verify_gate.sh`.
 - **Herdr Multiplexer**: Interacts natively via `herdr-orchestration` to spawn parallel worktrees under repository spaces.
 
 ---
@@ -366,6 +367,7 @@ All 42 tests in `tests/` pass with zero warnings, covering:
 - `test_herdr_orchestrator.py`: Lane classification, prompt generation, kickoff brief compilation, and receipt verification.
 - `test_okf_bootstrap.py`: `config/akashic.toml` initialization, ADR/Spec/Ticket generation, and negative lint rejection.
 - `test_repo_hygiene.py`: Zero retired skills, zero stale references, valid router contracts, and strict Akashic vault verification.
+- `test_global_hygiene.py`: On-demand skill pack linking/unlinking/restoration, global startup budget reporting (with zero secret leakage), `pretool_safety_guard.sh` Bash guardrails, and `setup-pedroca-skills` global-hygiene contract.
 
 ---
 
