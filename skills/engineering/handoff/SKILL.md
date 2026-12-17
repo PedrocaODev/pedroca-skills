@@ -4,7 +4,7 @@ description: Compact the current conversation into a handoff document for anothe
 argument-hint: "What will the next session be used for?"
 ---
 
-Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS - not the current workspace.
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS by default (not tracked in Git). When handing off an in-flight worktree across harnesses (`claude`, `agy`, `pi`, `opencode`), you may write it to `.akashic/handoff.md` (kept git-ignored and cleared on `/pr`) so the next CLI finds verified state without external memory daemons.
 
 Include a "suggested skills" section in the document, which suggests skills that the agent should invoke.
 

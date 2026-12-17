@@ -97,3 +97,5 @@ A description of the things that are out of scope for this spec.
 Any further notes about the feature.
 
 </spec-template>
+
+4. **Check context utilization**: If the session is approaching 40% context utilization after writing the Spec, run `/clear` or `/compact` before `/to-tickets` so planning starts with fresh headroom.

@@ -78,6 +78,10 @@ Work the **frontier**: any Ticket whose blockers are all done. For a purely line
 
 Do NOT close or modify any parent issue.
 
+### 7. RPI phase reset
+
+Once Tickets and the compiled DAG are written to disk, reset context with `/clear` (or write `/handoff` if switching harness or worktree) before starting `/implement` or `ralph_lane.sh`.
+
 <local-ticket-template>
 
 ---

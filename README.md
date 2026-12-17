@@ -305,6 +305,15 @@ Install `pedroca-skills` into your project or agent environment using Vercel's [
 npx skills add PedrocaODev/pedroca-skills
 ```
 
+> [!NOTE]
+> `npx skills add` **copies** skills into `~/.agents/skills/` (tracked in `~/.agents/.skill-lock.json`) rather than symlinking to a local checkout. After updating skills in this repository and pushing to `PedrocaODev/pedroca-skills`, refresh your installed copies with:
+>
+> ```bash
+> npx skills update
+> ```
+>
+> For local development testing before pushing, install from your local path (`npx skills add /path/to/pedroca-skills`).
+
 ### 2. Navigate with ask-pedroca
 When uncertain where to start, invoke `ask-pedroca`:
 ```bash
