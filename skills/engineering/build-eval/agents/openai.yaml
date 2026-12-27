@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Eval"
+policy:
+  allow_implicit_invocation: false
