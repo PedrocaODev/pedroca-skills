@@ -1,7 +1,8 @@
 ---
 name: prompt-audit
-description: Audit model-facing prompts, agent instructions, and tool descriptions for contradictions, brittle formatting, and obsolete model workarounds. Use when reviewing prompt behavior or preparing a model migration. Return findings and proposed edits.
+description: Use only when the user explicitly invokes this skill. Audit model-facing prompts, agent instructions, and tool descriptions for contradictions, brittle formatting, and obsolete model workarounds. Use when reviewing prompt behavior or preparing a model migration. Return findings and proposed edits.
 license: Apache-2.0
+disable-model-invocation: true
 ---
 
 # Audit model-facing text

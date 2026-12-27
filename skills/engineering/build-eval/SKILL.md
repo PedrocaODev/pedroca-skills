@@ -1,7 +1,8 @@
 ---
 name: build-eval
-description: Build or repair a repeatable evaluation for a model-powered app or agent. Use when defining cases, calibrating a grader, setting up an eval runner, auditing eval health, or recording a first baseline.
+description: Use only when the user explicitly invokes this skill. Build or repair a repeatable evaluation for a model-powered app or agent. Use when defining cases, calibrating a grader, setting up an eval runner, auditing eval health, or recording a first baseline.
 license: Apache-2.0
+disable-model-invocation: true
 ---
 
 # Build an eval

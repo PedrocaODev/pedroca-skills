@@ -1,7 +1,8 @@
 ---
 name: harness-audit
-description: Audit the runtime code around a model or agent for obsolete workarounds, brittle tool loops, and configuration problems. Use when reviewing a model migration or diagnosing how an agent harness assembles requests, runs tools, or manages state.
+description: Use only when the user explicitly invokes this skill. Audit the runtime code around a model or agent for obsolete workarounds, brittle tool loops, and configuration problems. Use when reviewing a model migration or diagnosing how an agent harness assembles requests, runs tools, or manages state.
 license: Apache-2.0
+disable-model-invocation: true
 ---
 
 # Audit an agent harness

@@ -1,7 +1,8 @@
 ---
 name: improve-eval
-description: Improve a model-powered task against an existing runnable eval. Use for eval hill-climbing or controlled changes to prompts, models, tools, or workflows with a baseline and measurable target.
+description: Use only when the user explicitly invokes this skill. Improve a model-powered task against an existing runnable eval. Use for eval hill-climbing or controlled changes to prompts, models, tools, or workflows with a baseline and measurable target.
 license: Apache-2.0
+disable-model-invocation: true
 ---
 
 # Improve a task against an eval

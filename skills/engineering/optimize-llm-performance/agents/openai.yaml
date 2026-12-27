@@ -1,0 +1,4 @@
+interface:
+  display_name: "Optimize LLM Performance"
+policy:
+  allow_implicit_invocation: false

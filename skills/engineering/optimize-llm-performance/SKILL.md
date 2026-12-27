@@ -1,7 +1,8 @@
 ---
 name: optimize-llm-performance
-description: Reduce model application cost or latency per completed task while preserving quality. Use for measuring and tuning model calls, cache behavior, or agent loops. Covers spend, time to useful output, and end-to-end runtime.
+description: Use only when the user explicitly invokes this skill. Reduce model application cost or latency per completed task while preserving quality. Use for measuring and tuning model calls, cache behavior, or agent loops. Covers spend, time to useful output, and end-to-end runtime.
 license: Apache-2.0
+disable-model-invocation: true
 ---
 
 # Optimize model application performance

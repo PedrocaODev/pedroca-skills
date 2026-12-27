@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prompt Audit"
+policy:
+  allow_implicit_invocation: false
