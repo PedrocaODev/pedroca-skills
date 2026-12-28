@@ -225,6 +225,25 @@ SPACES
 Each lane operates in a fully isolated workspace with its own root pane, terminal layout, and independent Git index, while remaining visually organized as an indented child under the parent repository space.
 
 ### 2.2 Provision Worktrees and Launch Lane Agents
+
+Record each lane's model and effort requirements in the run plan.
+For lanes with no specified agent, use the Omarchy default on the lane host.
+If the task requires Codex and the Omarchy default differs, ask the user
+before choosing an alternate agent.
+
+Before creating worktrees for an active phase, run the launch script's
+`check` action for each distinct set of route requirements.
+Use the procedure in the `herdr` skill. For example:
+
+```bash
+python3 ~/.agents/skills/herdr-orchestration/scripts/launch-agent.py check --model gpt-6.2-sol --effort medium
+```
+
+Reuse a successful check for lanes with the same requirements in that phase.
+If any check fails, report the reason and pause the affected lanes.
+If the user approves Bedrock for one lane, launch that lane with `--bedrock`.
+Keep other lanes with failed checks paused. Check usage again before resuming them.
+
 Use `herdr worktree create` with `--cwd "$REPO_ROOT"` (or `--workspace "$REPO_WS_ID"`), `--branch "$LANE_BRANCH"`, `--base "$BASE_BRANCH"`, `--label "$LANE"`, `--no-focus`, and `--trust-repository`.
 
 For each lane declared in the DAG:
@@ -254,20 +273,16 @@ WORKTREE_DIR=$(echo "$CREATE_RESP" | jq -r '.result.worktree.path // .result.wor
 LANE_WS_IDS+=("$LANE_WS_ID")
 printf 'Lane %s provisioned: ws=%s pane=%s dir=%s\n' "$LANE" "$LANE_WS_ID" "$PANE_ID" "$WORKTREE_DIR"
 
-# 3. Start lane agent in the worktree workspace's root pane
-herdr agent start "$LANE" --kind agy --pane "$PANE_ID"
-
-# 4. Handle project trust prompt if blocked (defensive fallback; workspace trust is handled automatically on startup by the `agy` wrapper)
-AGENT_STATE=$(herdr agent get "$LANE" | jq -r '.result.agent.state')
-if [ "$AGENT_STATE" = "blocked" ]; then
-  herdr pane send-keys "$PANE_ID" Enter
-fi
-
-# 5. Wait for readiness
-herdr agent wait "$LANE" --until idle --timeout 30000
+# 3. Launch in the lane's shell pane. This example uses the default Codex route.
+herdr pane run "$PANE_ID" 'python3 ~/.agents/skills/herdr-orchestration/scripts/launch-agent.py launch --model gpt-6.2-sol --effort medium'
 ```
 
-Repeat for every lane in the initiative. Record the mapping of `lane` -> `{lane_ws_id, pane_id, worktree_dir, branch}`.
+Pass the flags from the lane's check to its launch.
+Confirm the expected agent is running, name it with `herdr agent rename "$PANE_ID" "$LANE"`,
+and wait until it is idle. Use the startup procedure in the `herdr` skill.
+Record the workspace ID, pane ID, worktree directory, branch, and selected route.
+If a lane reports a usage limit during work, preserve its pane and worktree.
+Pause dependent launches. Ask the user before starting the lane on another route.
 
 ---
 
@@ -348,7 +363,7 @@ herdr agent prompt "$LANE" "$PROMPT" --wait --timeout 600000 &
 ```
 
 #### Unattended Ralph Lanes
-For a well-specified, test-gated `ready-for-agent` Ticket or issue that should run without supervision (overnight, or on API credits instead of the interactive quota), dispatch the lane pane with `scripts/ralph_lane.sh` instead of an agent prompt. It spawns one fresh agent process per iteration, gates each iteration on `tools/verify.sh`, commits checkpoints, and writes the Completion Receipt with `WORKFLOW: ralph`. Read [`RALPH.md`](RALPH.md) before the first Ralph lane in a repo: it covers the `tools/verify.sh` prerequisite, routing, `--sandbox` for untrusted input, and the `Stop` hook for interactive lanes.
+For a well-specified, test-gated `ready-for-agent` Ticket or issue that should run without supervision (for example, overnight), dispatch the lane pane with `scripts/ralph_lane.sh` instead of an agent prompt. It spawns one fresh agent process per iteration, gates each iteration on `tools/verify.sh`, commits checkpoints, and writes the Completion Receipt with `WORKFLOW: ralph`. Read [`RALPH.md`](RALPH.md) before the first Ralph lane in a repo: it covers the `tools/verify.sh` prerequisite, routing, `--sandbox` for untrusted input, and the `Stop` hook for interactive lanes.
 
 ### 3.3 Event-Driven Lifecycle Monitoring & Blocked State Trapping
 Track active lane agents using the event-driven status watcher [`subagent/watcher.py`](subagent/watcher.py) combined with the harness reactive event listener or background watcher task. This replaces manual polling loops with real-time socket events (`pane.agent_status_changed`).

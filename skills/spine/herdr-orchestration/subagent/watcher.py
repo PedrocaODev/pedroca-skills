@@ -12,6 +12,7 @@ import json
 import os
 import select
 import socket
+import subprocess
 import sys
 import time
 from typing import Any
@@ -177,17 +178,23 @@ class HerdrWatcher:
             )
 
             # 2. Polling loop with receipt verification
-            import subprocess
-
-            start_time = time.monotonic()
-            deadline = start_time + timeout
+            deadline = time.monotonic() + timeout
             completed_lanes: set[str] = set()
 
-            while time.monotonic() < deadline:
-                time.sleep(2.0)
-                proc = subprocess.run(
-                    ["herdr", "agent", "list"], capture_output=True, text=True
-                )
+            while (remaining := deadline - time.monotonic()) > 0:
+                time.sleep(min(2.0, remaining))
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    proc = subprocess.run(
+                        ["herdr", "agent", "list"],
+                        capture_output=True,
+                        text=True,
+                        timeout=remaining,
+                    )
+                except subprocess.TimeoutExpired:
+                    break
                 if proc.returncode == 0:
                     try:
                         data = json.loads(proc.stdout)

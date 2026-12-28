@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import sys
+from unittest.mock import Mock
 import pytest
 
 # Ensure herdr-orchestration is importable
@@ -13,7 +15,66 @@ HERDR_DIR = REPO_ROOT / "skills" / "spine" / "herdr-orchestration"
 if str(HERDR_DIR) not in sys.path:
     sys.path.insert(0, str(HERDR_DIR))
 
+from subagent.dispatcher import SubagentDispatcher
 from subagent.orchestrator import LaneConfig, LaneOrchestrator, LaneType
+from subagent.watcher import HerdrWatcher
+
+
+@pytest.mark.parametrize(
+    ("responses", "commands", "failure"),
+    [
+        ([(1, "", "split error")], ["split"], "pane split"),
+        (
+            [(0, "pane-1", ""), (1, "", "start error"), (0, "", "")],
+            ["split", "start", "close"],
+            "agent start",
+        ),
+    ],
+)
+def test_dispatch_stops_after_launch_failure(monkeypatch, responses, commands, failure):
+    monkeypatch.setenv("HERDR_AGENT_KIND", "codex")
+    executor = Mock()
+    executor.run.side_effect = responses
+
+    with pytest.raises(RuntimeError, match=failure):
+        SubagentDispatcher(executor=executor).dispatch("runner", "task")
+
+    assert [call.args[0][2] for call in executor.run.call_args_list] == commands
+
+
+def test_dispatch_dry_run_uses_omarchy_default(monkeypatch):
+    monkeypatch.delenv("HERDR_AGENT_KIND", raising=False)
+    resolve = Mock(return_value=subprocess.CompletedProcess(
+        ["omarchy-default-agent"], 0, stdout="codex\n"
+    ))
+    monkeypatch.setattr("subagent.builder.subprocess.run", resolve)
+
+    result = SubagentDispatcher().dispatch(
+        "runner", "task", dry_run=True, extra_args=["--model", "selected-model"]
+    )
+
+    resolve.assert_called_once_with(
+        ["omarchy-default-agent"], check=True, capture_output=True, text=True
+    )
+    assert result.planned_commands[1] == [
+        "herdr", "agent", "start", "runner", "--kind", "codex", "--pane",
+        "pane-dry-run", "--", "--model", "selected-model",
+    ]
+
+
+def test_watcher_returns_timeout_when_agent_list_stalls(monkeypatch):
+    watcher = HerdrWatcher(sock=Mock())
+    monkeypatch.setattr(watcher, "resolve_targets", lambda *a, **kw: ({}, {}, ""))
+    monkeypatch.setattr("subagent.watcher.time.sleep", lambda _: None)
+    run = Mock(side_effect=subprocess.TimeoutExpired(["herdr", "agent", "list"], 1))
+    monkeypatch.setattr("subagent.watcher.subprocess.run", run)
+
+    assert watcher.watch(["runner"], timeout=1) == {
+        "matched": False,
+        "error": "timeout",
+        "timeout": 1,
+    }
+    assert 0 < run.call_args.kwargs["timeout"] <= 1
 
 
 class TestIsImplementationLane:

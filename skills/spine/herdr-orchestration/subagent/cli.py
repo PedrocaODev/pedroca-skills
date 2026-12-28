@@ -117,8 +117,6 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.dry_run:
             print(f"Role: {result.role.name}")
-            print(f"Model: {result.role.model}")
-            print(f"Effort: {result.role.effort}")
             print(f"Tier: {result.role.tier}")
             print(f"Frontier: {result.role.is_frontier}")
             print("Planned commands:")

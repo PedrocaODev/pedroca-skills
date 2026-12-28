@@ -114,6 +114,7 @@ class SubagentDispatcher:
         """
         role_config = RoleResolver.resolve(role)
         EscalationGuard.check(role_config, escalation_receipt)
+        runtime = CommandBuilder.resolve_agent_kind()
 
         resolved_session_id = session_id or f"{int(time.time())}-{uuid.uuid4().hex[:8]}"
 
@@ -132,6 +133,7 @@ class SubagentDispatcher:
                 role_config=role_config,
                 pane_id=dry_pane_id,
                 extra_args=extra_args,
+                runtime=runtime,
             )
             prompt_cmd = CommandBuilder.build_prompt_command(
                 role_name=role_config.name,
@@ -156,7 +158,9 @@ class SubagentDispatcher:
             )
 
         # 1. Split terminal pane
-        _, split_stdout, _ = self._run_command(split_cmd)
+        split_code, split_stdout, split_stderr = self._run_command(split_cmd)
+        if split_code:
+            raise RuntimeError(f"Herdr pane split failed ({split_code}): {split_stderr.strip()}")
         pane_id = self._extract_pane_id(split_stdout)
 
         executed_commands: list[list[str]] = [split_cmd]
@@ -166,8 +170,13 @@ class SubagentDispatcher:
             role_config=role_config,
             pane_id=pane_id,
             extra_args=extra_args,
+            runtime=runtime,
         )
-        self._run_command(start_cmd)
+        start_code, _, start_stderr = self._run_command(start_cmd)
+        if start_code:
+            if cleanup:
+                self._run_command(CommandBuilder.build_pane_close_command(pane_id))
+            raise RuntimeError(f"Herdr agent start failed ({start_code}): {start_stderr.strip()}")
         executed_commands.append(start_cmd)
 
         # 3. Dispatch prompt

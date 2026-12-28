@@ -94,6 +94,11 @@ IDs and live agent names are scoped to one server. Two saved SSH machines can bo
 
 ## Start and coordinate an agent
 
+For a launch with no specified agent, use Omarchy's default agent through
+the launch script below. If a task specifies a model or reasoning effort,
+pass that requirement to the script. Run the check before creating a pane.
+Use a host and user account that match the target pane.
+
 Default to a sibling pane in the current tab and the current working directory. Do not create a workspace, tab, worktree, or different cwd unless the user explicitly requests that topology or location.
 
 Honor a direction requested by the user. Otherwise inspect the caller pane:
@@ -110,19 +115,46 @@ herdr pane split --current --direction right --cwd "$PWD" --no-focus
 
 Replace `right` with `down` when appropriate. Read the new pane ID from `.result.pane.pane_id`.
 
-An available shell pane must be at its interactive prompt, with the shell itself in the foreground and no foreground command, editor, or agent running. Start a supported agent in that pane with a useful unique name:
+### Check the route and launch the agent
+
+Use an available shell pane at its interactive prompt.
+Set the required model and effort from the task. The script defaults to
+`gpt-6.2-sol` at `medium` effort for Codex. Example:
 
 ```bash
-herdr agent start reviewer --kind codex --pane <returned-pane-id>
+python3 ~/.agents/skills/herdr/scripts/launch-agent.py check --model gpt-6.2-sol --effort medium
 ```
 
-Use the kind requested by the user. Run `herdr agent` to inspect the installed kind list and options. Pass native agent arguments only after `--`:
+Use `--agent codex` if the user explicitly selects Codex. If the check
+succeeds, create or use the available shell pane and run the same command
+with `launch`. For example:
 
 ```bash
-herdr agent start reviewer --kind codex --pane <returned-pane-id> -- <agent-args...>
+herdr pane run "$PANE_ID" 'python3 ~/.agents/skills/herdr/scripts/launch-agent.py launch --model gpt-6.2-sol --effort medium'
 ```
 
-A successful `agent start` returns only after Herdr detects the expected agent in the same pane and considers it ready for interactive input. If the agent is blocked during startup, the command returns `agent_not_ready` immediately but keeps the name available for `agent read` and `agent send-keys`. Wait until the agent becomes idle before prompting it. Startup defaults to a 30-second timeout.
+The script checks usage again before launching. It uses `omarchy agent --inline`
+for subscription accounts. It first checks the selected Codex account.
+If necessary, it checks other signed-in Codex accounts for the same model
+and effort. Any account switch applies to that launch only.
+
+If the check fails, report the reason and ask the user which route to take.
+Wait, or use `--bedrock` only with approval for this lane.
+If the user chooses a non-Codex agent for a task with no model constraint,
+use `--agent KIND --allow-unverified`. This option skips the usage check.
+Check the selected agent against the supported kinds in `herdr agent`.
+For example, Herdr uses `cursor` for Omarchy's `cursor-agent`.
+If the agent reports a usage limit during work, preserve its pane.
+Ask before restarting the task with a different route.
+
+### Confirm startup
+
+After an Omarchy launch, use the target pane ID to look up the agent.
+Wait for the expected agent to appear with `herdr agent get "$PANE_ID"`.
+Use a 30-second startup deadline. Inspect the pane if the launch times out.
+When the expected agent appears, use `herdr agent rename "$PANE_ID" reviewer`.
+Wait until the agent is idle. If it is blocked, inspect the pane and ask the
+user before responding to a prompt. Pass the resolved name to later commands.
 
 Submit work through the agent surface:
 
