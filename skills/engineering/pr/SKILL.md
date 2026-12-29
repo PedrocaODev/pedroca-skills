@@ -30,9 +30,11 @@ The review process collaborates across three specialist agent roles:
 └─────────────────┘       └─────────────────┘       └─────────────────┘
 ```
 
-1. **`runner`**: Executes verification commands, Stage 1 tests, or visual captures, returning evidence with `VERDICT: PASSED`.
+1. **`runner`** — Runs the designated commands against the actual revision or working state. Supplies the verdict, command results and any missing evidence.
 2. **`pr`**: Analyzes the diff, test evidence, and issue references. Formats Package A and Package B according to the configured review and tracker adapters.
 3. **`integrator`**: Records Package B in the configured tracker (or Vault ticket), stages strictly scoped files, creates or amends the commit (`git commit` or `git commit --amend` while preserving any Gerrit `Change-Id`), and pushes or opens the PR/MR when configured and requested.
+
+Before delivery, match the evidence to the proposed diff. Missing, failed or outdated checks return to Verify. A Ralph checkpoint alone cannot authorize delivery. Require human sign-off on the diff and test seams before a default-branch merge.
 
 When `/pr` is invoked directly on uncommitted changes or a commit request, delegate delivery to `integrator` (or execute the `integrator` delivery step directly if already running inside `integrator`) so changes are committed rather than left dirty.
 
@@ -234,7 +236,7 @@ Append the verification evidence directly into the active ticket in `docs/ticket
 - **Command**: `pytest tests/auth/test_token_client.py`
 - **Output**: `12 passed in 0.45s`
 - **Before/After**: Confirmed retry logic activates on transient 503 response.
-- **Verification Gate**: `VERDICT: PASSED` (runner verification receipt verified).
+- **Verification Gate** — <actual verdict, checked state and link to the runner's evidence>
 ```
 
 ---

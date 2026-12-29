@@ -1,8 +1,6 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
-
-Create the `docs/adr/` directory lazily — only when the first ADR is needed.
+Use the owning context's ADR directory. The default is `<vault.path>/adr/`. Number files sequentially, for example `0001-slug.md` and `0002-slug.md`.
 
 ## Template
 
@@ -33,7 +31,7 @@ You can scaffold this automatically with the CLI helper command:
 python3 setup-pedroca-skills/scripts/okf_bootstrap.py adr --slug <slug> --title "<title>" --number <N> [--supersedes <target>]
 ```
 
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why* — not in filling out sections. Scaffolding with `okf_bootstrap.py` ensures the OKF v0.2 frontmatter satisfies `akashic lint --strict`.
+An ADR can be a single paragraph. Record the choice and its rationale. Check the completed record with the Vault lint step in [domain-modeling](./SKILL.md).
 
 ## Optional sections
 

@@ -36,7 +36,7 @@ Rules:
 
 ## Considered Options
 
-- **One full toolset everywhere.** Rejected. Schema weight is paid on every Act Role turn, which pushes long implementation sessions toward the context degradation threshold (ADR-0003) for no benefit.
+- **One full toolset everywhere.** Rejected. Schema weight is paid on every Act Role turn, which pushes long implementation sessions toward the context degradation threshold (ADR-0006) for no benefit.
 - **Bash only everywhere.** Rejected. Graph centrality, blast radius, and up-to-date library docs are hard to rebuild from `grep` output, and Discovery Role work is where that structure earns its tokens.
 
 ## Consequences

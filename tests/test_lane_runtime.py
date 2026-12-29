@@ -103,6 +103,30 @@ TICKET = "docs/tickets/demo/01-feature.md"
 
 
 class TestVerifyTemplate:
+    @pytest.mark.parametrize("report,code,passed", [
+        ('{"valid":true}', 0, True),
+        ('{"valid":false}', 0, False),
+        ('{"valid":"true"}', 0, False),
+        ('{}', 0, False),
+        ('invalid', 0, False),
+        ('{"valid":true}', 1, False),
+    ])
+    def test_vault_requires_command_and_report_success(self, tmp_path: Path, report, code, passed) -> None:
+        script = make_verify(tmp_path / "verify.sh", "step vault verify_vault --vault docs")
+        cli = tmp_path / "akashic"
+        cli.write_text(
+            "#!/bin/sh\n"
+            '[ "$*" = "lint --strict --json --vault docs" ] || exit 2\n'
+            f"printf '%s' '{report}'\nexit {code}\n",
+            encoding="utf-8",
+        )
+        cli.chmod(0o755)
+        result = run([str(script)], cwd=tmp_path, env={
+            "PATH": f"{tmp_path}:{os.environ['PATH']}", "VERIFY_LOG_DIR": str(tmp_path / "logs"),
+        })
+        assert (result.returncode == 0) is passed
+        assert result.stdout.startswith("VERDICT: PASSED" if passed else "VERDICT: FAILED step=vault")
+
     def test_pass_prints_single_verdict_line(self, tmp_path: Path) -> None:
         script = make_verify(tmp_path / "verify.sh", "step a echo noisy-output\nstep b true")
         result = run([str(script)], cwd=tmp_path, env={"VERIFY_LOG_DIR": str(tmp_path / "logs")})
@@ -180,7 +204,10 @@ class TestStopGate:
         assert result.returncode == 0
         assert decision["decision"] == "block"
         assert "VERDICT: FAILED step=unit" in decision["reason"]
-        assert "block 1/3" in decision["reason"]
+        assert "block 1/1" in decision["reason"]
+        released = json.loads(self.gate(project, tmp_path).stdout)
+        assert "decision" not in released
+        assert "VERDICT: FAILED step=unit" in released["systemMessage"]
 
     def test_missing_verify_blocks(self, tmp_path: Path) -> None:
         project = tmp_path / "empty"
@@ -215,6 +242,16 @@ class TestStopGate:
         result = self.gate(project, tmp_path, {"RALPH_ITERATION": "2"})
         assert result.returncode == 0
         assert result.stdout == ""
+
+    def test_lint_error_with_a_valid_report_blocks_stop(self, tmp_path: Path) -> None:
+        project = self.project(tmp_path, "exit 0")
+        cli = project / "akashic"
+        cli.write_text("#!/bin/sh\necho '{\"valid\":true}'\nexit 7\n", encoding="utf-8")
+        cli.chmod(0o755)
+        env = {"STOP_GATE_AKASHIC": "1", "PATH": f"{project}:{os.environ['PATH']}"}
+        decision = json.loads(self.gate(project, tmp_path, env).stdout)
+        assert decision["decision"] == "block"
+        assert "exit 7" in decision["reason"]
 
     def test_invalid_akashic_lint_blocks(self, tmp_path: Path) -> None:
         project = self.project(tmp_path, "exit 0")
@@ -565,7 +602,47 @@ class TestRalphLoop:
         assert "VERDICT: FAILED step=feature" in brief2
         assert "iteration 1: started" in brief2
         lane = LaneConfig(name="01-feature", lane_type=LaneType.IMPLEMENTATION, description="demo")
-        assert LaneOrchestrator.verify_lane_receipt(lane, receipt) == (True, "Stage 1 verification passed")
+        assert git(lane_repo, "rev-parse", "HEAD").strip() in receipt
+        assert LaneOrchestrator.verify_lane_receipt(lane, receipt) == (
+            True, "Receipt complete, independent Stage 1 verification required"
+        )
+
+    def test_hook_cannot_change_the_verified_tree_and_still_pass(self, lane_repo: Path, tmp_path: Path) -> None:
+        hooks = tmp_path / "hooks"
+        hooks.mkdir()
+        git(lane_repo, "config", "core.hooksPath", str(hooks))
+        hook = hooks / "pre-commit"
+        hook.write_text("#!/bin/sh\necho changed > src/feature.txt\ngit add src/feature.txt\n", encoding="utf-8")
+        hook.chmod(0o755)
+        agent = "mkdir -p src && echo ok > src/feature.txt && echo '<promise>COMPLETE</promise>'"
+        result = ralph(lane_repo, tmp_path, "--ticket", TICKET, "--max-iterations", "1",
+                       env={"RALPH_AGENT_CMD": agent})
+        assert result.returncode == 1
+        assert git(lane_repo, "show", "HEAD:src/feature.txt").strip() == "changed"
+        assert git(lane_repo, "status", "--porcelain").strip() == ""
+        assert "differs from the tested tree" in (tmp_path / "state" / "last-failure.md").read_text()
+        assert "- **VERDICT**: FAILED" in (tmp_path / "receipt.md").read_text()
+
+    def test_two_consecutive_failures_stop_the_loop(self, lane_repo: Path, tmp_path: Path) -> None:
+        result = ralph(lane_repo, tmp_path, "--ticket", TICKET, "--max-iterations", "8",
+                       env={"RALPH_AGENT_CMD": "true"})
+        assert result.returncode == 1
+        receipt = (tmp_path / "receipt.md").read_text(encoding="utf-8")
+        assert "- **ITERATIONS**: 2/8" in receipt
+        assert "two consecutive verification failures" in receipt
+        assert "Iteration 2 result" in (tmp_path / "state" / "last-failure.md").read_text(encoding="utf-8")
+
+    def test_green_progress_resets_failure_count(self, lane_repo: Path, tmp_path: Path) -> None:
+        agent = """mkdir -p src
+case "$RALPH_ITERATION" in
+    1|3) echo wip > src/feature.txt ;;
+    2) echo ok > src/feature.txt ;;
+    4) echo ok > src/feature.txt; echo '<promise>COMPLETE</promise>' ;;
+esac"""
+        result = ralph(lane_repo, tmp_path, "--ticket", TICKET, "--max-iterations", "4",
+                       env={"RALPH_AGENT_CMD": agent})
+        assert result.returncode == 0
+        assert "- **ITERATIONS**: 4/4" in (tmp_path / "receipt.md").read_text(encoding="utf-8")
 
     def test_fails_after_max_iterations(self, lane_repo: Path, tmp_path: Path) -> None:
         agent = 'mkdir -p src && echo "wip $RALPH_ITERATION" > src/feature.txt && echo "<promise>COMPLETE</promise>"'
@@ -660,4 +737,4 @@ def test_repo_verify_gate_is_installed() -> None:
     template = VERIFY_TEMPLATE.read_text(encoding="utf-8")
     # Same gate code as the template; only the STEPS block differs.
     assert content[: content.index("# --- BEGIN STEPS")] == template[: template.index("# --- BEGIN STEPS")]
-    assert "akashic lint --strict --vault docs" in content
+    assert "step vault verify_vault --vault docs" in content

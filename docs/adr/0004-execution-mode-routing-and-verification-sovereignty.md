@@ -2,7 +2,7 @@
 id: adr-0004-execution-mode-routing-and-verification-sovereignty
 title: "Execution Mode Routing and Verification Sovereignty"
 type: Decision
-status: active
+status: superseded
 valid_from: 2026-12-07
 artifact: adr
 scope:
@@ -24,7 +24,7 @@ Before work starts, pick an **Execution Mode** with the first matching rule. Pay
 
 1. **Deterministic Workflow.** The steps and their order are known in advance and each step has a checkable output (scaffold an artifact, compile a DAG, run a lint, regenerate a file). Run a script or a fixed chain of commands. Use no agent loop, or one bounded agent call per step.
 2. **Ralph Loop.** The work is a queue of well-specified Tickets, each with acceptance criteria and a test gate (bugfix queues, repetitive migrations, data authoring). Run one Ticket per fresh process. State lives only on disk (git, Tickets, plan file). Every iteration must pass the test gate before it commits. Cap the iteration count.
-3. **Interactive Session.** The work is exploratory, ambiguous, or design-heavy (`grill-with-docs`, `diagnosing-bugs`, `wayfinder`, `improve-codebase-architecture`). Run a human-in-the-loop session that follows ADR-0003: `/compact` inside the phase, `/handoff` or a Spec at the phase boundary.
+3. **Interactive Session.** The work is exploratory, ambiguous, or design-heavy (`align-with-docs`, `diagnosing-bugs`, `wayfinder`, `improve-codebase-architecture`). Run a human-in-the-loop session that follows ADR-0003: `/compact` inside the phase, `/handoff` or a Spec at the phase boundary.
 
 When no rule matches cleanly, the work is under-specified: route it to an Interactive Session until it can be written as Tickets.
 

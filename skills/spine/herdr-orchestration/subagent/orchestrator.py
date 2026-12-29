@@ -14,14 +14,29 @@ from pathlib import Path
 import re
 from typing import Any
 
-# Match VERDICT with optional markdown list bullet (- or *) and bold formatting
-_VERDICT_PATTERN = re.compile(
-    r"(?:^|\n)\s*(?:[-*]\s+)?(?:\*\*)?VERDICT(?:\*\*)?:\s*([A-Za-z_-]+)"
-)
-# Match WORKFLOW with optional markdown list bullet (- or *) and bold formatting
-_WORKFLOW_PATTERN = re.compile(
-    r"(?:^|\n)\s*(?:[-*]\s+)?(?:\*\*)?WORKFLOW(?:\*\*)?:\s*(.+)"
-)
+# Fields may be plain text or Markdown bullets with bold names.
+_RECEIPT_FIELD = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?([A-Z][A-Za-z_0-9]*)(?:\*\*)?:[ \t]*(.*)$")
+_EVIDENCE_FIELDS = {"State", "Command", "Expected", "Result", "Gaps"}
+
+
+def _receipt_fields(content: str) -> dict[str, str]:
+    """Read the status and one evidence block. Reject ambiguous declarations."""
+    fields = {}
+    in_evidence = False
+    for line in content.splitlines():
+        match = _RECEIPT_FIELD.match(line)
+        if not match:
+            continue
+        name, value = match.groups()
+        if name.isupper():
+            in_evidence = name == "STAGE_1_VERIFICATION"
+        if name in {"VERDICT", "WORKFLOW", "STAGE_1_VERIFICATION"} or (in_evidence and name in _EVIDENCE_FIELDS):
+            if name in fields:
+                return {}
+            fields[name] = value.strip().strip("`").strip()
+    return fields
+
+
 # Workflows accepted for implementation lanes: interactive /implement, or the stateless
 # ralph loop (scripts/ralph_lane.sh), which gates every iteration on tools/verify.sh.
 # The WORKFLOW value must start with one of them ("/implement ...", "`ralph`").
@@ -74,22 +89,22 @@ class LaneOrchestrator:
         result_file = f"/tmp/handoff-{session_id}-{lane.name}-result.md"
         is_impl = LaneOrchestrator.is_implementation_lane(lane)
 
+        instructions = (
+            "/implement " if is_impl else ""
+        ) + f"Execute the task specified in {handoff_file}. "
         if is_impl:
-            return (
-                f"/implement Execute the task specified in {handoff_file}. "
-                f"Read the kickoff brief, strictly adhere to the /implement workflow "
-                f"(TDD slices, regular typechecking/tests, and pre-commit self-review with /code-review), "
-                f"implement changes within assigned file boundaries, "
-                f"execute Stage 1 self-verification, commit work to branch {branch} via integrator using /pr, "
-                f"and write the completion receipt to {result_file}. Reply when complete."
+            instructions += (
+                "Read the kickoff brief, strictly adhere to the /implement workflow "
+                "(TDD slices, regular typechecking/tests, and independent review with /code-review), "
+                "implement changes within assigned file boundaries, "
             )
         else:
-            return (
-                f"Execute the task specified in {handoff_file}. "
-                f"Read the kickoff brief, execute changes within assigned file boundaries, "
-                f"execute Stage 1 self-verification, commit work to branch {branch} via integrator using /pr, "
-                f"and write the completion receipt to {result_file}. Reply when complete."
-            )
+            instructions += "Read the kickoff brief, execute changes within assigned file boundaries, "
+        return (
+            f"{instructions}obtain independent Stage 1 evidence, then if authorized commit verified work "
+            f"to branch {branch} via integrator using /pr, and write the completion receipt to {result_file}. "
+            "Reply when complete."
+        )
 
     @staticmethod
     def build_lane_brief(
@@ -172,16 +187,16 @@ class LaneOrchestrator:
 
         lines.extend([
             "## Stage 1 Verification Criteria",
-            "Before declaring completion, run and pass within this worktree:",
+            "Use a separate runner to check this worktree against the planned outcome:",
             "```bash",
-            lane.stage1_test if lane.stage1_test else "# No stage 1 test specified",
+            lane.stage1_test if lane.stage1_test else "# Identify the required check before proceeding. Report BLOCKED if evidence is unavailable.",
             "```",
             "",
             "## Completion Protocol",
-            f"1. Commit all completed work to branch `{branch}`.",
+            f"1. After successful checks and authorization, commit completed work to branch `{branch}`.",
             "   - Delegate staging, commit formatting, and tracker evidence to `integrator` using `/pr`.",
             f"2. Write a completion receipt to `/tmp/handoff-{session_id}-{lane.name}-result.md` adhering to the required schema:",
-            "   - `VERDICT`: `PASSED` or `FAILED`",
+            "   - `VERDICT`: `PASSED`, `FAILED` or `BLOCKED`",
         ])
         if is_impl:
             lines.append("   - `WORKFLOW`: `/implement` (must declare implement workflow)")
@@ -190,7 +205,9 @@ class LaneOrchestrator:
         lines.extend([
             "   - `COMMITS`: List of commit hashes created",
             "   - `FILES_MODIFIED`: List of modified file paths",
-            "   - `STAGE_1_VERIFICATION`: Exact test commands executed and output summary",
+            "   - `STAGE_1_VERIFICATION`: Nested bullets for State, Command, Expected, Result and Gaps.",
+            "     Use `Result: exit 0 - <summary>` for a passing command or `Result: observed - <summary>`",
+            "     for an agreed manual observation when no test command applies.",
             "   - `EXPORTED_CONTRACTS`: APIs, types, or interfaces produced for downstream lanes",
             "3. Reply to notify completion.",
             "",
@@ -200,21 +217,30 @@ class LaneOrchestrator:
 
     @staticmethod
     def verify_lane_receipt(lane: LaneConfig, receipt_content: str) -> tuple[bool, str]:
-        """Verify the Completion Receipt from a Lane against Verification Gates."""
-        verdict_match = _VERDICT_PATTERN.search(receipt_content)
-        if not verdict_match or verdict_match.group(1).strip().upper() != "PASSED":
+        """Check receipt declarations. The Orchestrator must also assess the underlying evidence."""
+        fields = _receipt_fields(receipt_content)
+        if fields.get("VERDICT", "").upper() != "PASSED":
             return False, "Stage 1 verification failed: missing or failed VERDICT"
 
         if LaneOrchestrator.is_implementation_lane(lane):
-            workflow_match = _WORKFLOW_PATTERN.search(receipt_content)
-            workflow = workflow_match.group(1) if workflow_match else ""
+            workflow = fields.get("WORKFLOW", "")
             if not _IMPLEMENTATION_WORKFLOW_PATTERN.match(workflow):
                 return (
                     False,
                     "Stage 1 rejected: implementation lane did not execute /implement or ralph workflow",
                 )
 
-        return True, "Stage 1 verification passed"
+        if not all(fields.get(name) for name in _EVIDENCE_FIELDS):
+            return False, "Stage 1 blocked: incomplete STAGE_1_VERIFICATION evidence"
+
+        outcome, _, summary = fields["Result"].partition(" - ")
+        manual = outcome == "observed" and not lane.stage1_test
+        if (outcome != "exit 0" and not manual) or not summary.strip():
+            return False, "Stage 1 rejected: missing or unsuccessful Result"
+        if re.match(r"(?:VERDICT:\s*)?(?:FAILED|BLOCKED)\b", summary, re.IGNORECASE):
+            return False, "Stage 1 rejected: conflicting Result"
+
+        return True, "Receipt complete, independent Stage 1 verification required"
 
     @staticmethod
     def load_dag(dag_input: str | Path | dict[str, Any]) -> dict[str, Any]:

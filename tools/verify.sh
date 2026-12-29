@@ -58,6 +58,20 @@ step() {
   fi
 }
 
+# Akashic can exit successfully with an invalid report. pipefail also catches CLI errors.
+verify_vault() {
+  akashic lint --strict --json "$@" | python3 -c '
+import json, sys
+try:
+    report = json.load(sys.stdin)
+except ValueError:
+    sys.exit("Invalid Akashic JSON report")
+if not isinstance(report, dict) or report.get("valid") is not True:
+    print(json.dumps(report, indent=2))
+    sys.exit("Akashic did not confirm vault validity")
+'
+}
+
 # --- BEGIN STEPS (edit for this repository) ---
 # Generated from skills/spine/herdr-orchestration/scripts/verify_template.sh.
 # Prefer a worktree .venv: sandboxed (read-only, offline) runs cannot populate the uv cache.
@@ -69,7 +83,7 @@ else
   PYTEST=(uvx --with pyyaml pytest)
 fi
 step tests "${PYTEST[@]}" tests/ -q
-step vault akashic lint --strict --vault docs
+step vault verify_vault --vault docs
 # --- END STEPS ---
 
 if [ "$STEP_COUNT" -eq 0 ]; then

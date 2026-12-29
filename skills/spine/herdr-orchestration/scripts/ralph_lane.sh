@@ -373,7 +373,7 @@ git_fingerprint() {
 git_print="$(git_fingerprint)"
 git_trusted=1
 iteration=0
-verify_summary="not run"
+failed_checks=0
 
 write_receipt() {
   local verdict="$1" note="$2"
@@ -396,8 +396,11 @@ write_receipt() {
     echo "- **FILES_MODIFIED**:"
     [ "$git_trusted" -eq 1 ] && wgit diff --name-only "$start_sha..HEAD" | sed 's/^/  - /'
     echo "- **STAGE_1_VERIFICATION**:"
+    echo "  - State: $checked_state"
     echo "  - Command: \`$verify_cmd\`"
-    echo "  - Result: \`$verify_summary\`"
+    echo "  - Expected: exit 0 and all required checks pass"
+    echo "  - Result: exit $verify_rc - $verify_summary"
+    echo "  - Gaps: $note"
     echo "- **EXPORTED_CONTRACTS**:"
     echo "  - See the task acceptance criteria. Run a fresh-context /code-review before Stage 2 integration."
     echo "- **NOTES**: $note"
@@ -412,6 +415,9 @@ trap 'write_receipt FAILED "interrupted at iteration $iteration"; exit 130' INT 
 
 failure_lines="${RALPH_FAILURE_LINES:-60}"
 for ((iteration = 1; iteration <= max_iter; iteration++)); do
+  verify_rc="not run"
+  checked_state="unavailable"
+  verify_summary="not run"
   brief="$state_dir/brief-$iteration.md"
   agent_log="$state_dir/agent-$iteration.log"
   verify_log="$state_dir/verify-$iteration.log"
@@ -446,6 +452,20 @@ for ((iteration = 1; iteration <= max_iter; iteration++)); do
   fi
 
   outside="$(comm -23 <(changed_files) <(changed_files -- "${pathspecs[@]}"))"
+  # Record the exact in-scope tree before verification. A hook can edit and restage files.
+  in_scope="$(changed_files -- "${pathspecs[@]}")"
+  if [ -n "$in_scope" ]; then
+    if ! printf '%s\n' "$in_scope" | tr '\n' '\0' |
+      wgit --literal-pathspecs add -A --pathspec-from-file=- --pathspec-file-nul; then
+      write_receipt FAILED "cannot stage the files to verify"
+      exit 1
+    fi
+  fi
+  if ! tested_tree="$(wgit write-tree)"; then
+    write_receipt FAILED "cannot identify the tree to verify"
+    exit 1
+  fi
+  checked_state="tree $tested_tree (iteration $iteration, see $verify_log)"
 
   (cd "$worktree" && VERIFY_LOG_DIR="$state_dir/verify-logs" \
     "${verify_prefix[@]+"${verify_prefix[@]}"}" bash -c "$verify_cmd") >"$verify_log" 2>&1
@@ -457,6 +477,11 @@ for ((iteration = 1; iteration <= max_iter; iteration++)); do
     tail -n "${RALPH_FAILURE_LINES:-60}" "$verify_log" >"$verify_log.gate"
   fi
   verify_summary="$(head -n 1 "$verify_log.gate")"
+  if [ "$verify_rc" -ne 0 ]; then
+    failed_checks=$((failed_checks + 1))
+  else
+    failed_checks=0
+  fi
   [ -n "$verify_summary" ] || verify_summary="exit $verify_rc"
 
   commit_note=""
@@ -464,10 +489,7 @@ for ((iteration = 1; iteration <= max_iter; iteration++)); do
   # Sandboxed runs skip host-side hooks: they would run agent-edited code outside the sandbox.
   # Put hook checks in tools/verify.sh, which runs inside the sandbox.
   [ "$sandbox" -eq 1 ] && commit_flags+=(--no-verify)
-  in_scope="$(changed_files -- "${pathspecs[@]}")"
   if [ -n "$in_scope" ]; then
-    printf '%s\n' "$in_scope" | tr '\n' '\0' |
-      wgit --literal-pathspecs add -A --pathspec-from-file=- --pathspec-file-nul
     status_word="FAILED"
     [ "$verify_rc" -eq 0 ] && status_word="PASSED"
     if ! commit_out="$(wgit commit "${commit_flags[@]}" -m "ralph($lane): iteration $iteration/$max_iter (verify: $status_word)" 2>&1)"; then
@@ -475,12 +497,17 @@ for ((iteration = 1; iteration <= max_iter; iteration++)); do
       wgit reset -q
     fi
   fi
-  [ -z "$commit_note" ] && [ -n "$(changed_files -- "${pathspecs[@]}")" ] &&
-    commit_note="In-scope changes remain uncommitted after the checkpoint commit."
+  if [ -z "$commit_note" ] && [ -z "$outside" ]; then
+    if [ "$tested_tree" != "$(wgit rev-parse 'HEAD^{tree}')" ] || [ -n "$(changed_files)" ]; then
+      commit_note="The checkpoint or worktree differs from the tested tree. Verify the new state."
+    else
+      checked_state="$(wgit rev-parse HEAD), $checked_state"
+    fi
+  fi
 
   if [ "$promised" -eq 1 ] && [ "$verify_rc" -eq 0 ] && [ -z "$outside" ] && [ -z "$commit_note" ] &&
     [ -z "$agent_commits" ]; then
-    write_receipt PASSED "completed at iteration $iteration"
+    write_receipt PASSED "none in the Lane gate, independent integration review pending"
     exit 0
   fi
 
@@ -503,12 +530,16 @@ for ((iteration = 1; iteration <= max_iter; iteration++)); do
       printf '%s\n' "$outside" | sed 's/^/  - /'
     fi
     if [ -n "$commit_note" ]; then
-      echo "- The checkpoint commit failed (pre-commit hooks are backpressure too):"
+      echo "- Checkpoint issue:"
       echo '```text'
       printf '%s\n' "$commit_note" | tail -n "$failure_lines"
       echo '```'
     fi
   } >"$failure"
+  if [ "$failed_checks" -ge 2 ]; then
+    write_receipt FAILED "two consecutive verification failures, stop direct fixes and escalate with $failure"
+    exit 1
+  fi
   # A clean iteration with no promise is progress, not failure: keep the brief short.
   if [ "$verify_rc" -eq 0 ] && [ -z "$outside" ] && [ -z "$commit_note" ] && [ -z "$agent_commits" ] &&
     [ "$promised" -eq 0 ]; then

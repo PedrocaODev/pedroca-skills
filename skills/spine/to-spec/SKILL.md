@@ -4,7 +4,7 @@ description: Turn the current conversation into a spec and publish it to the pro
 disable-model-invocation: true
 ---
 
-This skill takes the current conversation context and codebase understanding and produces a Spec. Do NOT interview the user — just synthesize what you already know.
+This skill produces a Spec in Plan. Reuse the intent and verified facts from Research. Distinguish proposed behavior from current behavior. Keep unknowns explicit.
 
 Ensure vault configuration is set up according to `config/akashic.toml` — run `/setup-pedroca-skills` if not configured. Specs are stored in the Vault under `docs/specs/<topic>.md`.
 
@@ -14,7 +14,7 @@ Ensure vault configuration is set up according to `config/akashic.toml` — run 
 
 2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
-Check with the Orchestrator or user that these seams match their expectations.
+Check the proposed seams against the agreed behavior and any earlier approval from the Orchestrator or user. If an unresolved choice changes what counts as proof, get that decision before treating the Spec as active. Keep proposed seams separate from agreed testing decisions.
 
 3. Bootstrap the Spec into `docs/specs/<topic>.md` using:
 ```bash
@@ -54,7 +54,7 @@ The solution to the problem, from the user's perspective.
 
 ## User Stories
 
-A LONG, numbered list of user stories. Each user story should be in the format of:
+Write one numbered story per distinct outcome in scope. Use this format.
 
 1. As an <actor>, I want a <feature>, so that <benefit>
 
@@ -62,7 +62,7 @@ A LONG, numbered list of user stories. Each user story should be in the format o
 1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
 </user-story-example>
 
-This list of user stories should be extremely extensive and cover all aspects of the feature.
+Cover agreed failure and recovery cases. Put unresolved choices in Further Notes.
 
 ## Implementation Decisions
 
@@ -82,7 +82,7 @@ Exception: if a prototype produced a snippet that encodes a decision more precis
 
 ## Testing Decisions
 
-A list of testing decisions that were made. Include:
+For each acceptance criterion, identify an observable result, a way to check it and what failure would look like. Use `/verification-planning` for non-trivial changes. Include the following where relevant.
 
 - A description of what makes a good test (only test external behavior, not implementation details)
 - Which modules will be tested
@@ -98,4 +98,4 @@ Any further notes about the feature.
 
 </spec-template>
 
-4. **Check context utilization**: If the session is approaching 40% context utilization after writing the Spec, run `/clear` or `/compact` before `/to-tickets` so planning starts with fresh headroom.
+4. **Continue Plan.** A Spec and its Tickets can share one session. Before a transfer or reset, preserve unresolved choices and the planned checks. Reassess near 40% context use.

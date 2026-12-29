@@ -29,7 +29,7 @@ allowed_values = ["adr", "spec", "ticket"]
 applies_to = ["decision", "architecture", "guide"]
 
 [workflow]
-default_spine = ["grill-with-docs", "to-spec", "to-tickets", "herdr-orchestration", "code-review"]
+default_spine = ["align-with-docs", "to-spec", "to-tickets", "herdr-orchestration", "implement", "code-review"]
 
 [workflow.tracker]
 adapter = "vault"

@@ -7,6 +7,8 @@ description: Verification planning for non-trivial coding work. Use before imple
 
 ## Build an evidence path
 
+Use steps 1–5 during Plan. Keep the proposed checks with the acceptance criteria. Use step 6 during Verify on the final change. Focused checks during Implement provide early feedback.
+
 Before changing a non-trivial system, build an **evidence path**: a
 project-specific route from the claim being made to evidence that can establish,
 limit, or refute it.
@@ -89,7 +91,7 @@ state, or interpretation.
 After implementation, follow the planned path and interpret the resulting
 evidence against the original claim.
 
-Report whether the claim was established, limited, or refuted; distinguish
+Record the checked revision or working state, command or observation, actual result and gaps for each criterion. Identify which claims the evidence establishes, limits or refutes. If the change invalidates earlier evidence, repeat the affected checks.
 known facts from remaining uncertainty.
 
 **Complete when:** a future reader can see what supports the conclusion and

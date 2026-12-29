@@ -1,0 +1,5 @@
+interface:
+  display_name: "Align Intent"
+  short_description: "Clarify the outcome and boundaries without editing files"
+policy:
+  allow_implicit_invocation: true

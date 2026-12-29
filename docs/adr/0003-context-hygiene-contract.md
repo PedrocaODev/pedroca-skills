@@ -2,7 +2,7 @@
 id: adr-0003-context-hygiene-contract
 title: "Context Hygiene Contract: 40% Ceiling, Phase Resets, Error Compaction, Primary Source Rule"
 type: Decision
-status: active
+status: superseded
 valid_from: 2026-12-07
 artifact: adr
 scope:

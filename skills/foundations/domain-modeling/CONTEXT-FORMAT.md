@@ -57,4 +57,4 @@ The skill infers which structure applies:
 - If only a root `CONTEXT.md` exists, single context
 - If neither exists, create a root `CONTEXT.md` lazily when the first term is resolved
 
-When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
+Use the context map and existing terms to locate the owning context. Ask only if ambiguity changes the meaning or where an authorized edit belongs.

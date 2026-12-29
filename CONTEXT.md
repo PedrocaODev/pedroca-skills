@@ -4,10 +4,35 @@ The domain glossary for Pedroca's agentic engineering skills, multi-lane Herdr o
 
 ## Language
 
+### Engineering lifecycle
+
+**Lifecycle Phase**:
+The purpose of the current work. Research, Plan, Implement and Verify can share a session or span several sessions.
+_Avoid_: DAG Phase, Execution Role
+
+**Research**:
+Investigation of the intended outcome, current behavior, constraints and remaining unknowns against primary sources.
+
+**Plan**:
+The agreed scope, approach, acceptance criteria and checks that will establish the outcome.
+
+**Implement**:
+The work that produces the scoped change, including focused tests and corrections.
+
+**Verify**:
+Evaluation of the final change against the agreed criteria. Its result identifies the supporting evidence, failures and gaps.
+
+**Evidence**:
+An observation tied to a claim and the state that was checked, such as a command, its result and the tested revision.
+
+**DAG Phase**:
+A group of Tickets that can run concurrently once their prerequisites pass. Each Ticket can cross multiple Lifecycle Phases.
+_Avoid_: Lifecycle Phase
+
 ### Orchestration & Execution Topology
 
 **Orchestrator**:
-The primary coordinating agent session that plans work, interviews the user, manages DAG state, and delegates execution without directly editing application code.
+The primary agent session that aligns on intent with the user, plans work, manages DAG state, and delegates execution without editing application code.
 _Avoid_: Main agent, controller, manager, master agent
 
 **Lane**:
@@ -41,7 +66,7 @@ The structured Markdown input contract (`/tmp/handoff-<session>-<lane>.md`) gene
 _Avoid_: Handoff prompt, lane spec, worker instructions
 
 **Completion Receipt**:
-The structured Markdown output contract (`/tmp/handoff-<session>-<lane>-result.md`) written by a Lane upon finishing execution, declaring `VERDICT`, `WORKFLOW`, `COMMITS`, `FILES_MODIFIED`, `STAGE_1_VERIFICATION`, and `EXPORTED_CONTRACTS`.
+The record a Lane returns to the Orchestrator at `/tmp/handoff-<session>-<lane>-result.md`. It identifies the verdict, workflow, changes, Stage 1 evidence and exported contracts.
 _Avoid_: Result log, handoff output, status file
 
 **Handoff**:
@@ -49,7 +74,7 @@ A portable session-transition document (`/tmp/handoff-*.md`) created by `/handof
 _Avoid_: Checkpoint, compaction, memory dump
 
 **Verification Gate**:
-A deterministic pass/fail checkpoint (`Stage 1` inside a Lane, `Stage 2` on the integration branch, or a `runner` subagent check) that requires an explicit `VERDICT: PASSED` before dependent work proceeds.
+A checkpoint that requires passing evidence before dependent work advances. Stage 1 checks one Lane. Stage 2 checks the combined change.
 _Avoid_: Test step, sanity check, QA phase
 
 ### Execution Modes & Context Discipline
@@ -59,7 +84,7 @@ How a unit of work runs: a **Deterministic Workflow** (script or fixed command c
 _Avoid_: Run type, agent mode
 
 **Ralph Loop**:
-A stateless loop that runs one Ticket per fresh agent process, keeps state only on disk, and commits only after the test gate passes.
+A bounded loop that starts a fresh agent process per attempt on a Ticket. Local checkpoint commits preserve work, including failed attempts. Only a passing run can advance.
 _Avoid_: Autonomous agent, background worker, overnight agent
 
 **Execution Role**:
@@ -67,5 +92,5 @@ The tool budget class of an agent: **Act Role** (`read`, `write`, `edit`, `bash`
 _Avoid_: Agent tier, permission level
 
 **Dumb Zone**:
-Context utilization above about 40% of the window, where reasoning quality degrades; the trigger to compact, hand off, or reset.
+The range where context pressure can degrade reasoning. About 40% utilization is a prompt to reassess the session.
 _Avoid_: Context limit, token cap

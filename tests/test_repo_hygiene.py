@@ -20,6 +20,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_LOCK_PATH = Path.home() / ".agents" / ".skill-lock.json"
 
 RETIRED_SKILL_PATHS = [
+    "grilling",
+    "grill-with-docs",
+    "grill-me",
     "setup-matt-pocock-skills",
     "ask-matt",
     "writing-beats",
@@ -48,7 +51,7 @@ PARALLEL_LANE_SKILLS = {
 }
 
 CANONICAL_SPINE_SKILLS = [
-    "grill-with-docs",
+    "align-with-docs",
     "to-spec",
     "to-tickets",
     "herdr-orchestration",
@@ -175,6 +178,17 @@ def test_retired_skills_absent():
     assert not present, f"Retired skill directories or nested duplicates found under repo root: {present}"
 
 
+def test_skills_do_not_invoke_retired_commands():
+    """Allow legacy ticket labels, but reject calls to removed skills."""
+    retired = {name for name in RETIRED_SKILL_PATHS if "/" not in name}
+    stale = []
+    for skill in REPO_ROOT.glob("skills/*/*/SKILL.md"):
+        calls = set(re.findall(r"(?<![\w./-])/([a-z][a-z0-9-]*)\b", skill.read_text(encoding="utf-8")))
+        for name in sorted(calls & retired):
+            stale.append(f"{skill.relative_to(REPO_ROOT)} calls /{name}")
+    assert not stale, stale
+
+
 def test_lane_skills_no_stale_references():
     """Verify lane skills contain no stale references to setup-matt-pocock-skills or docs/agents/issue-tracker.md."""
     stale_findings = []
@@ -260,6 +274,9 @@ def test_ask_pedroca_skill_contract():
 
     missing_spine = [skill for skill in CANONICAL_SPINE_SKILLS if skill not in content]
     assert not missing_spine, f"Missing canonical spine skill references in ask-pedroca: {missing_spine}"
+
+    for skill in ("align-intent", "stress-test", "to-questionnaire"):
+        assert f"`{skill}`" in content, f"Missing standalone skill in ask-pedroca: {skill}"
 
     missing_on_ramps = [skill for skill in ON_RAMP_SKILLS if skill not in content]
     assert not missing_on_ramps, f"Missing on-ramp skill references in ask-pedroca: {missing_on_ramps}"

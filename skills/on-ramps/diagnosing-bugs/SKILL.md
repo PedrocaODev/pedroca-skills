@@ -119,6 +119,8 @@ Tool preference:
 
 ## Phase 5 — Fix + regression test
 
+The diagnostic steps above establish the Research findings. For a diagnosis-only request, stop with the evidence and unknowns. For a fix, use the Plan to identify the failing scenario, expected result and regression check. Return to Research if the evidence contradicts the hypothesis.
+
 Write the regression test **before the fix** — but only if there is a **correct seam** for it.
 
 A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow (single-caller test when the bug needs multiple callers, unit test that can't replicate the chain that triggered the bug), a regression test there gives false confidence.
@@ -135,7 +137,7 @@ If a correct seam exists:
 
 ## Phase 6 — Cleanup + post-mortem
 
-Required before declaring done:
+After cleanup, Verify the final change against the planned outcome. Record the tested state, checks, observed results and any residual uncertainty. Require the following before declaring success.
 
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes (or absence of seam is documented)

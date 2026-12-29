@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Move issues and external PRs through a state machine of triage roles — categorise, verify, grill if needed, and write agent-ready briefs.
+description: Triage issues and external PRs, check claims, clarify material uncertainties and write briefs for agents.
 disable-model-invocation: true
 ---
 
@@ -71,9 +71,9 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 
 2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request — including whether it's already implemented. Wait for direction.
 
-3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps. For a PR, confirm the diff does what it claims — check it out, run the relevant tests or commands. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
+3. **Verify the claim.** For a bug, reproduce it from the reporter's steps. For a PR, inspect the diff and run the relevant tests or commands. Report the result and code path. If the report lacks enough detail, consider `needs-info`.
 
-4. **Grill (if needed).** If the request needs fleshing out, run the `/grilling` and `/domain-modeling` skills together — grill it into shape a round of questions at a time, sharpening domain terms and updating `CONTEXT.md`/ADRs inline as decisions land.
+4. **Identify who can resolve the gap.** For a maintainer decision that changes scope or acceptance criteria, use `/align-intent`. If only the reporter can supply evidence, draft a specific `needs-info` request. State what you checked and what the missing result would establish. Keep settled terms and decisions in the brief. Use `/domain-modeling` only for authorized documentation changes.
 
 5. **Apply the outcome:**
    - `ready-for-agent` — post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)).
@@ -87,7 +87,7 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 
 ## Quick state override
 
-If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief.
+If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly. Confirm the role change, comment or closure, then act. Skip intent alignment. For `ready-for-agent`, ask whether they want an agent brief if one is missing.
 
 ## Needs-info template
 
@@ -96,16 +96,14 @@ If the maintainer says "move #42 to ready-for-agent", trust them and apply the r
 
 **What we've established so far:**
 
-- point 1
-- point 2
+- <verified result or prior answer>
 
 **What we still need from you (@reporter):**
 
-- question 1
-- question 2
+- <specific missing observation or reproduction step>
 ```
 
-Capture everything resolved during grilling under "established so far" so the work isn't lost. Questions must be specific and actionable, not "please provide more info".
+Record settled points under "established so far". Ask the reporter for the specific information that still blocks triage.
 
 ## Resuming a previous session
 

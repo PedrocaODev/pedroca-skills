@@ -39,7 +39,7 @@ Give each Ticket its **blocking edges** — the other Tickets that must complete
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change — rename a column, retype a shared symbol — whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own Ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a Ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify Ticket — green is promised only there.
 
-### 4. Quiz the user
+### 4. Check the breakdown and obtain approval
 
 Present the proposed breakdown as a numbered list. For each Ticket, show:
 
@@ -47,13 +47,9 @@ Present the proposed breakdown as a numbered list. For each Ticket, show:
 - **Blocked by**: which other Tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this Ticket makes work
 
-Ask the Orchestrator or user:
+Check that each Ticket fits one session, delivers a verifiable outcome and lists only necessary blockers. Correct mechanical issues yourself. If a split changes scope or delivery order in a way that requires judgment, recommend one option and explain the consequence.
 
-- Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct — does each Ticket only depend on Tickets that genuinely gate it?
-- Should any Tickets be merged or split further?
-
-Iterate until the breakdown is approved.
+Reuse approval from the Orchestrator or user for the same breakdown. If approval is missing or the breakdown changed materially, request approval before publication. Agreement on the goal alone does not authorize publication.
 
 ### 5. Publish the tickets to the configured tracker
 
@@ -72,15 +68,17 @@ Compile tickets into an execution DAG for `herdr-orchestration`:
 ```bash
 python3 to-tickets/scripts/compile_dag.py --topic <topic> --output /tmp/dag-<session>.json
 ```
-This parses the Ticket dependencies, checks for cycles, and assigns execution phases and Lanes for the Orchestrator.
+The compiler checks dependencies and cycles, then groups independent Tickets into DAG Phases. These groups schedule work within the lifecycle.
 
 Work the **frontier**: any Ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
 Do NOT close or modify any parent issue.
 
-### 7. RPI phase reset
+### 7. Transfer the Plan
 
-Once Tickets and the compiled DAG are written to disk, reset context with `/clear` (or write `/handoff` if switching harness or worktree) before starting `/implement` or `ralph_lane.sh`.
+Research → Plan → Implement → Verify can span one session or several. Each Ticket must identify the outcome, allowed paths, dependencies, checks and expected results. Carry forward existing decisions. Use a Handoff if another context needs additional state.
+
+Stop after planning unless the request includes execution. For one scope, use `/implement`. For multiple Lanes, transfer the DAG and Stage 1 criteria to `herdr-orchestration`.
 
 <local-ticket-template>
 
@@ -117,6 +115,10 @@ tags:
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
+**Stage 1 test:** `<command>`
+
+**Expected results:** Pair each criterion with its observable outcome. For a manual review, omit the Stage 1 test line and describe the observation here.
+
 </local-ticket-template>
 
 <issue-template>
@@ -131,6 +133,8 @@ The end-to-end behaviour this ticket makes work, from the user's perspective —
 
 ## Acceptance criteria
 
+Pair each criterion with a command or observation and its expected result.
+
 - [ ] Criterion 1
 - [ ] Criterion 2
 
@@ -140,4 +144,4 @@ The end-to-end behaviour this ticket makes work, from the user's perspective —
 
 </issue-template>
 
-In either form, avoid specific file paths or code snippets — they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+Include required scope paths and verification commands. Omit incidental implementation paths and code snippets. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.

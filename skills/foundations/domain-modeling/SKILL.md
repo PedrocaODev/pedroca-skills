@@ -1,11 +1,11 @@
 ---
 name: domain-modeling
-description: Build and sharpen a project's domain model. Use when the user wants to pin down domain terminology or a ubiquitous language, record an architectural decision, or when another skill needs to maintain the domain model.
+description: Clarify domain terminology, maintain a project's glossary and record agreed architectural decisions for the user or a calling skill.
 ---
 
 # Domain Modeling
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline — challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `CONTEXT.md` for vocabulary is not this skill — that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
+Use the project's language to distinguish concepts that change behavior. Reuse settled terms and decisions. Respect the caller's write permissions. For a discussion or review, keep proposed changes in the conversation.
 
 ## File structure
 
@@ -37,35 +37,19 @@ If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The ma
 │       └── docs/adr/
 ```
 
-Create files lazily — only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved to capture ubiquitous language. If no `docs/adr/` exists, create it when the first ADR is needed. If `config/akashic.toml` is missing, run `/setup-pedroca-skills` first.
+These examples assume a Vault under `docs/`. Check `vault.path` in `config/akashic.toml` and the context map for the actual paths. Create files only when there is an agreed change to record.
 
-Architectural decisions are recorded into `docs/adr/NNNN-<slug>.md` using `setup-pedroca-skills/scripts/okf_bootstrap.py adr` to scaffold OKF v0.2 `Decision` (`artifact: adr`) frontmatter so they pass `akashic lint --strict`. Resolved terms are captured in `CONTEXT.md`.
+## Resolve differences in meaning
 
-## During the session
+1. Check the relevant glossary, ADRs, examples and tests. If two terms describe the same concept, use the established name.
+2. If a term has two plausible meanings, compare the outcomes in one concrete scenario. Use `/align-intent` only when the difference matters and the user owns the decision. Reuse any answer the caller already obtained.
+3. Distinguish a requested change from a dispute about current behavior. For example, code that cancels whole orders can coexist with a request for partial cancellation. The open question might be whether a customer can cancel a shipped item. Check existing policy first.
 
-### Challenge against the glossary
+## Record agreed terms
 
-When the user uses a term that conflicts with the existing language in `CONTEXT.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y — which is it?"
+For an authorized glossary change, update the owning context's `CONTEXT.md` using [the glossary format](./CONTEXT-FORMAT.md). Keep the glossary limited to domain definitions. Keep hypotheses, test scenarios and implementation details separate.
 
-### Sharpen fuzzy language
-
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account' — do you mean the Customer or the User? Those are different things."
-
-### Discuss concrete scenarios
-
-When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
-
-### Cross-reference with code
-
-When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible — which is right?"
-
-### Update CONTEXT.md inline
-
-When a term is resolved, update `CONTEXT.md` right there. Don't batch these up — capture them as they happen. Use the format in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md).
-
-`CONTEXT.md` should be totally devoid of implementation details. Do not treat `CONTEXT.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
-
-### Offer ADRs sparingly
+## Offer ADRs sparingly
 
 Only offer to create an ADR when all three are true:
 
@@ -73,4 +57,6 @@ Only offer to create an ADR when all three are true:
 2. **Surprising without context** — a future reader will wonder "why did they do it this way?"
 3. **The result of a real trade-off** — there were genuine alternatives and you picked one for specific reasons
 
-If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+If any condition is missing, skip the ADR. Check for a prior decision before creating a new record. If the Vault lacks configuration, return the proposed text and point to `/setup-pedroca-skills`.
+
+For an authorized ADR, use `setup-pedroca-skills/scripts/okf_bootstrap.py adr` with the next free number. Follow [the ADR format](./ADR-FORMAT.md). After Vault edits, run `akashic lint --strict --json` and check that `valid` is true.

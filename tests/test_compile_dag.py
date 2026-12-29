@@ -125,6 +125,17 @@ tags:
     return file_path
 
 
+def test_ticket_template_preserves_stage1_command(tmp_path: Path):
+    skill = (TO_TICKETS_SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+    template = skill.split("<local-ticket-template>", 1)[1].split("</local-ticket-template>", 1)[0]
+    body = template.split("---", 2)[2].replace("<command>", "pytest -q tests/")
+    ticket = create_ticket_file(tmp_path, "01-demo.md", "Demo")
+    header = ticket.read_text(encoding="utf-8").split("---", 2)[1]
+    ticket.write_text(f"---{header}---{body}", encoding="utf-8")
+    lane = compile_dag(tmp_path)["phases"][0]["lanes"][0]
+    assert lane["stage1_test"] == "pytest -q tests/"
+
+
 def test_topological_phase_grouping_linear_and_branching(tmp_path: Path):
     """Test 4 OKF tickets compiled into 3 topological execution phases.
 
@@ -411,12 +422,17 @@ def test_round_trip_with_lane_orchestrator():
 **WORKFLOW**: /implement executed successfully with TDD slices.
 **COMMITS**: 7cc8103
 **FILES_MODIFIED**: {", ".join(lane.paths) if lane.paths else "None"}
-**STAGE_1_VERIFICATION**: pytest tests/ - exit 0
+**STAGE_1_VERIFICATION**:
+  - State: 7cc8103
+  - Command: pytest tests/
+  - Expected: all tests pass
+  - Result: exit 0 - tests passed
+  - Gaps: none
 **EXPORTED_CONTRACTS**: None
 """
         passed, msg = LaneOrchestrator.verify_lane_receipt(lane, valid_receipt)
         assert passed is True, f"Valid receipt was rejected: {msg}"
-        assert "passed" in msg.lower()
+        assert "independent Stage 1 verification required" in msg
 
         # 4. Test verify_lane_receipt with FAILED receipt
         failed_receipt = f"""# Lane Completion Receipt: {lane.name}

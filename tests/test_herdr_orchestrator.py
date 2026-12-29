@@ -81,8 +81,8 @@ class TestBuildLanePrompt:
         assert prompt.startswith("/implement Execute the task specified in /tmp/handoff-123456-auth-api.md.")
         assert "Read the kickoff brief" in prompt
         assert "strictly adhere to the /implement workflow" in prompt
-        assert "TDD slices, regular typechecking/tests, and pre-commit self-review with /code-review" in prompt
-        assert "commit work to branch lane/auth-api via integrator using /pr" in prompt
+        assert "TDD slices, regular typechecking/tests, and independent review with /code-review" in prompt
+        assert "obtain independent Stage 1 evidence, then if authorized commit verified work to branch lane/auth-api via integrator using /pr" in prompt
         assert "write the completion receipt to /tmp/handoff-123456-auth-api-result.md" in prompt
         assert prompt.endswith("Reply when complete.")
 
@@ -98,7 +98,7 @@ class TestBuildLanePrompt:
         )
         assert not prompt.startswith("/implement")
         assert prompt.startswith("Execute the task specified in /tmp/handoff-123456-api-docs.md.")
-        assert "commit work to branch lane/api-docs via integrator using /pr" in prompt
+        assert "obtain independent Stage 1 evidence, then if authorized commit verified work to branch lane/api-docs via integrator using /pr" in prompt
         assert "write the completion receipt to /tmp/handoff-123456-api-docs-result.md" in prompt
         assert prompt.endswith("Reply when complete.")
 
@@ -140,7 +140,7 @@ class TestBuildLaneBrief:
         assert "Mandatory workflow: You MUST execute `/implement` for this implementation lane" in brief
         assert "You MUST declare `WORKFLOW: /implement` in your completion receipt." in brief
         assert "pytest tests/test_auth.py" in brief
-        assert "1. Commit all completed work to branch `lane/auth-system-auth-api`." in brief
+        assert "1. After successful checks and authorization, commit completed work to branch `lane/auth-system-auth-api`." in brief
         assert "Delegate staging, commit formatting, and tracker evidence to `integrator` using `/pr`." in brief
         assert "`WORKFLOW`: `/implement` (must declare implement workflow)" in brief
 
@@ -163,8 +163,17 @@ class TestBuildLaneBrief:
         assert "- (Unrestricted or root scope)" in brief
         assert "None (Root Phase Lane)" in brief
         assert "Apply skills appropriate for research: research." in brief
-        assert "# No stage 1 test specified" in brief
+        assert "Report BLOCKED if evidence is unavailable" in brief
         assert "- `WORKFLOW`: Description of executed workflow" in brief
+
+
+EVIDENCE = """- **STAGE_1_VERIFICATION**:
+  - State: abc1234
+  - Command: pytest
+  - Expected: all tests pass
+  - Result: exit 0 - 3 tests passed
+  - Gaps: none
+"""
 
 
 class TestVerifyLaneReceipt:
@@ -181,9 +190,9 @@ class TestVerifyLaneReceipt:
 - **WORKFLOW**: /implement
 - **COMMITS**: abc1234
 """
-        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt)
+        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt + EVIDENCE)
         assert ok is True
-        assert msg == "Stage 1 verification passed"
+        assert msg == "Receipt complete, independent Stage 1 verification required"
 
     def test_implementation_lane_passed_case_variations(self) -> None:
         lane = LaneConfig(
@@ -195,9 +204,9 @@ class TestVerifyLaneReceipt:
 VERDICT: passed
 WORKFLOW: implement
 """
-        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt)
+        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt + EVIDENCE)
         assert ok is True
-        assert msg == "Stage 1 verification passed"
+        assert msg == "Receipt complete, independent Stage 1 verification required"
 
     def test_non_implementation_lane_does_not_require_workflow(self) -> None:
         lane = LaneConfig(
@@ -209,9 +218,31 @@ WORKFLOW: implement
 - **VERDICT**: PASSED
 - **COMMITS**: abc1234
 """
-        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt)
+        ok, msg = LaneOrchestrator.verify_lane_receipt(lane, receipt + EVIDENCE)
         assert ok is True
-        assert msg == "Stage 1 verification passed"
+        assert msg == "Receipt complete, independent Stage 1 verification required"
+
+    @pytest.mark.parametrize("evidence", [
+        "",
+        "STAGE_1_VERIFICATION: pytest exited 1 FAILED",
+        EVIDENCE.replace("  - State: abc1234", ""),
+        EVIDENCE.replace("  - Command: pytest", ""),
+        EVIDENCE.replace("exit 0", "exit 1"),
+        EVIDENCE.replace("3 tests passed", "VERDICT: FAILED"),
+        EVIDENCE.replace("exit 0", "observed"),
+        EVIDENCE + "VERDICT: BLOCKED\n",
+        EVIDENCE + "  - Result: exit 1 - failed\n",
+    ])
+    def test_rejects_missing_or_conflicting_evidence(self, evidence: str) -> None:
+        lane = LaneConfig(name="core", lane_type=LaneType.IMPLEMENTATION, description="Core", stage1_test="pytest")
+        receipt = "VERDICT: PASSED\nWORKFLOW: /implement\n" + evidence
+        assert not LaneOrchestrator.verify_lane_receipt(lane, receipt)[0]
+
+    def test_manual_observation_without_a_test_command(self) -> None:
+        lane = LaneConfig(name="guide", lane_type=LaneType.DOCS, description="Check example")
+        evidence = EVIDENCE.replace("pytest", "inspect guide").replace("all tests pass", "one example")
+        evidence = evidence.replace("exit 0 - 3 tests passed", "observed - one example")
+        assert LaneOrchestrator.verify_lane_receipt(lane, "VERDICT: PASSED\n" + evidence)[0]
 
     def test_missing_verdict_fails(self) -> None:
         lane = LaneConfig(
@@ -264,7 +295,7 @@ WORKFLOW: implement
     def test_implementation_lane_accepts_implement_or_ralph(self, workflow: str) -> None:
         lane = LaneConfig(name="core", lane_type=LaneType.IMPLEMENTATION, description="Core")
         line = workflow if workflow.startswith("-") else f"WORKFLOW: {workflow}"
-        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\n{line}")
+        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\n{line}\n{EVIDENCE}")
         assert ok is True
 
     @pytest.mark.parametrize(
@@ -274,7 +305,7 @@ WORKFLOW: implement
     )
     def test_workflow_must_start_with_accepted_name(self, workflow: str) -> None:
         lane = LaneConfig(name="core", lane_type=LaneType.IMPLEMENTATION, description="Core")
-        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\nWORKFLOW: {workflow}")
+        ok, _ = LaneOrchestrator.verify_lane_receipt(lane, f"VERDICT: PASSED\nWORKFLOW: {workflow}\n{EVIDENCE}")
         assert ok is False
 
 
@@ -387,7 +418,7 @@ class TestTicketDAGLoading:
                 assert f"# Lane Kickoff Brief: {lane.name}" in brief
 
                 workflow_line = "- **WORKFLOW**: /implement\n" if LaneOrchestrator.is_implementation_lane(lane) else ""
-                simulated_receipt = f"- **VERDICT**: PASSED\n{workflow_line}"
+                simulated_receipt = f"- **VERDICT**: PASSED\n{workflow_line}{EVIDENCE}"
                 ok, msg = LaneOrchestrator.verify_lane_receipt(lane, simulated_receipt)
                 assert ok is True
-                assert msg == "Stage 1 verification passed"
+                assert msg == "Receipt complete, independent Stage 1 verification required"

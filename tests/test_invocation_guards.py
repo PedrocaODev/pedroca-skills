@@ -6,7 +6,10 @@ typing `/<name>` can start it, and no other skill or agent can load it.
 Decisions pinned here (change them deliberately, together with the cited contract):
 - babysit-pr: user-invoked. It runs a long watch loop and owns the merge-on-green path.
   No skill or agent loads it.
-- grill-with-docs: model-invocable. It is the requirements stage of the default spine.
+- align-intent and align-with-docs: model-invocable. The default spine reuses read-only
+  alignment before recording decisions (Spec story 8 and Ticket 05).
+- stress-test: user-invoked. Critical review requires an explicit request.
+- to-questionnaire: user-invoked. A missing fact alone does not request a document.
 - handoff: model-invocable. Phase-boundary and context-limit workflows need it autonomously.
 - implement:  model-invocable. Spec user story 12 (docs/specs/pedroca-skills-transition.md)
   and ticket 04 removed the guard so Lanes and the Orchestrator can reach it.
@@ -25,9 +28,14 @@ from test_repo_hygiene import parse_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-USER_INVOKED = {"babysit-pr": "skills/engineering/babysit-pr"}
+USER_INVOKED = {
+    "babysit-pr": "skills/engineering/babysit-pr",
+    "stress-test": "skills/engineering/stress-test",
+    "to-questionnaire": "skills/engineering/to-questionnaire",
+}
 MODEL_INVOKABLE = {
-    "grill-with-docs": "skills/spine/grill-with-docs",
+    "align-intent": "skills/engineering/align-intent",
+    "align-with-docs": "skills/spine/align-with-docs",
     "handoff": "skills/engineering/handoff",
     "implement": "skills/spine/implement",
     "pr": "skills/engineering/pr",

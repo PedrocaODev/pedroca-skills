@@ -2,11 +2,16 @@
 
 Repository instructions for developing and maintaining `pedroca-skills`.
 
+## Engineering lifecycle
+
+Follow Research → Plan → Implement → Verify. Use [CONTEXT.md](CONTEXT.md) for terms and [ADR-0006](docs/adr/0006-engineering-lifecycle.md) for phase transitions.
+Check the affected skills, callers and tests. Define expected behavior before edits. For workflow changes, compare generated files with the repository defaults.
+
 ## Verification & Integrity
 
-- **Full verification gate**: Run `./tools/verify.sh` (runs `pytest tests/ -q` and `akashic lint --strict --vault docs`).
+- **Full verification gate** — Run `./tools/verify.sh` on the final changes. It runs the tests and checks the strict Akashic JSON report for `docs/`. Record the verdict and any limits on what the tests establish.
 - **Domain glossary**: Use canonical terms from `CONTEXT.md` (`Orchestrator`, `Lane`, `Specialist Subagent`, `Vault`, `Spec`, `Ticket`, `Kickoff Brief`, `Completion Receipt`).
-- **Invocation guards**: `tests/test_invocation_guards.py` pins which skills stay `disable-model-invocation: true` (`babysit-pr`) vs model-invocable (`implement`, `pr`); update the contract and cited spec/ticket deliberately if changing either.
+- **Invocation guards** — `tests/test_invocation_guards.py` pins `babysit-pr`, `stress-test` and `to-questionnaire` to explicit user invocation. It keeps `align-intent`, `align-with-docs`, `handoff`, `implement` and `pr` available to the model. Keep the SKILL.md flag and Codex `allow_implicit_invocation` policy aligned. Update the contract and cited spec/ticket deliberately if changing the pinned skills.
 
 ## Installed Skills and `npx skills`
 
