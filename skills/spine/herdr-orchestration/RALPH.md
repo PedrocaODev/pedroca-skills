@@ -14,7 +14,7 @@ All scripts live in `scripts/` next to this file. Each prints its full contract 
 ## 1. Prerequisite: `tools/verify.sh`
 
 1. Copy `scripts/verify_template.sh` to `tools/verify.sh` in the target repo and make it executable.
-2. Edit only the `STEPS` block: one `step <name> <command>` line per check (format, lint, tests, `akashic lint --strict --vault docs`).
+2. In the `STEPS` block, use one `step <name> <command>` line per check. For the Vault, use `step vault verify_vault --vault docs` with the configured Vault path.
 3. Run it. A green run prints exactly `VERDICT: PASSED (<n> steps)`. A red run prints the failing step, the first failing block (at most 60 lines), and the path of the full log.
 
 The gate is fail-closed: an empty `STEPS` block fails. This compact output (12-Factor Agents, Factor 9) is what `runner`, the Stop hook, and the next Ralph iteration receive. The full log stays on disk for on-demand reading.
@@ -32,10 +32,10 @@ Preconditions the runner enforces: a clean worktree on a lane branch (not `main`
 Each iteration:
 1. Writes a slim worker brief: rules, allowed paths, tool budget, the previous iteration's compact failure, progress notes, and the task text fenced as data.
 2. Spawns one fresh agent process with that brief on stdin.
-3. Runs the verification command.
+3. Stages in-scope changes, records the Git tree and runs the verification command.
 4. Commits in-scope changes to the lane branch as a checkpoint: `ralph(<lane>): iteration i/N (verify: PASSED|FAILED)`. Pre-commit hooks run and count as backpressure (except under `--sandbox`, see section 4). The runner is the only committer: it undoes commits the agent makes and feeds them back as a failure.
 
-The run **passes** when one iteration has all of these: the agent printed `<promise>COMPLETE</promise>`, verification exited 0, no changed file is outside the allowed paths, the agent made no commits, and every in-scope change is committed. Out-of-scope changes stay uncommitted and are fed back. After `--max-iterations` the run fails.
+The run **passes** when one iteration has all of these: the agent printed `<promise>COMPLETE</promise>`, verification exited 0, no changed file is outside the allowed paths, the agent made no commits, and the clean checkpoint matches the tested Git tree. A hook that changes the tree requires fresh verification. Out-of-scope changes stay uncommitted and are fed back. After two consecutive failed verification runs, the runner records failure and stops for diagnosis. A green run resets that count. The overall `--max-iterations` limit also applies to progress without a completion promise.
 
 The pass condition is backpressure, not proof: the agent controls the code that verification runs (tests inside the allowed paths, ignored files such as caches). The Owner diff review and the fresh-context `/code-review` stay the acceptance gate.
 
@@ -51,7 +51,7 @@ Both outcomes write the Completion Receipt (`/tmp/handoff-<session>-<lane>-resul
 | `api` | Claude Platform API credits. Needs `ANTHROPIC_API_KEY`; resolve it at runtime (for example with `asm-exec`). Overrides Bedrock/Vertex settings for the worker only. | `claude -p --model claude-sonnet-5-5` (+ `--budget-usd`) |
 | `gemini` | Google AI Pro through the Gemini CLI. Pass the Hydrogen model ID with `--model`. | `gemini --approval-mode yolo -p ...` |
 
-Unattended runs on `api` or `gemini` keep the interactive Claude Max 5-hour window free for `grill-with-docs`, `oracle`, and `code-review`.
+Unattended runs on `api` or `gemini` keep the interactive Claude Max 5-hour window free for `align-with-docs`, `oracle`, and `code-review`.
 
 The worker is slim by construction: built-in tools `Read,Edit,Write,Glob,Grep,Bash`, `--strict-mcp-config` with no MCP servers, and no session persistence. Code-graph questions go through the `akashic graph ...` CLI on demand. Keep MCP servers in discovery, architecture, and RCA sessions.
 
@@ -87,7 +87,7 @@ For hostile input, also fetch and sanitize payloads in a separate non-LLM step (
 
 ## 5. Stop hook for interactive lanes
 
-`stop_verify_gate.sh` blocks a Claude Code session from stopping until `tools/verify.sh` passes and, when `config/akashic.toml` exists, `akashic lint --strict --json --vault docs` reports `"valid": true`. It returns `{"decision":"block","reason":...}` with the compact failure, so the agent continues with the evidence. After 3 consecutive blocks (`STOP_GATE_MAX_BLOCKS`) it lets the agent stop and prints a `systemMessage`. Inside a Ralph iteration (`RALPH_ITERATION` set) it stands down, because the loop owns backpressure.
+`stop_verify_gate.sh` runs `tools/verify.sh`. With `config/akashic.toml`, it also requires `akashic lint --strict --json --vault docs` to exit zero and return top-level `"valid": true`. On the first failure it returns a block with compact evidence. By default it allows one correction (`STOP_GATE_MAX_BLOCKS=1`). On the next failure it releases the session with a failure message. During a Ralph iteration the loop owns the retry count.
 
 Install it in the target repo:
 

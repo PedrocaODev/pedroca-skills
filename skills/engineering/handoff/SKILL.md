@@ -10,7 +10,16 @@ Include a "suggested skills" section in the document, which suggests skills that
 
 Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
 
-Write a handoff at an R.P.I. phase boundary (Research → Plan → Implement) or when the session nears 40% context utilization, so the next phase starts in fresh context.
+Use a Handoff when work passes to another context or needs to resume later. A small task can cross phases in one session. Reassess near 40% context use.
+
+Identify the current phase in **Research → Plan → Implement → Verify**. Include only the state needed to resume. Link existing artifacts.
+
+- **Research** — Established facts, open assumptions and sources.
+- **Plan** — Scope, acceptance criteria, planned checks and necessary approvals.
+- **Implement** — Current diff or revision, focused checks and remaining changes.
+- **Verify** — Checked state, evidence for each criterion, verdict, attempts and outstanding review or delivery decisions.
+
+Name the next phase and why. A defect returns to Implement, an inadequate criterion to Plan, and a false premise to Research.
 
 Mark every claim about the codebase as **verified** (name the file, line, or command that proved it) or **inferred**. The next agent re-checks inferred claims against live source before acting on them: an agent that reads a doc inherits the doc's staleness.
 

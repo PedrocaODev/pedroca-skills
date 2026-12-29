@@ -11,6 +11,7 @@ Seam 1: Verifies that setup-pedroca-skills/scripts/okf_bootstrap.py can:
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 import pytest
 
@@ -146,6 +147,15 @@ def test_init_config(tmp_path: Path):
     assert 'strict_forward_only = true' in content
     assert '[lint.custom_fields.artifact]' in content
     assert '[workflow]' in content
+    generated = tomllib.loads(content)["workflow"]["default_spine"]
+    current = tomllib.loads((REPO_ROOT / "config/akashic.toml").read_text(encoding="utf-8"))
+    assert generated == current["workflow"]["default_spine"]
+    assert generated == [
+        "align-with-docs", "to-spec", "to-tickets",
+        "herdr-orchestration", "implement", "code-review",
+    ]
+    for name in generated:
+        assert (REPO_ROOT / "skills" / "spine" / name / "SKILL.md").is_file()
 
 
 def test_bootstrap_adr(tmp_path: Path):

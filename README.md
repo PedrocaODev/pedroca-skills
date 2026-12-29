@@ -12,7 +12,7 @@
   - [Tier 1: Cross-Session Worktree Multiplexer (Herdr Lanes)](#tier-1-cross-session-worktree-multiplexer-herdr-lanes)
   - [Tier 2: In-Session Specialist Subagents](#tier-2-in-session-specialist-subagents)
   - [Model Tier Allocation & Escalation Protocol](#model-tier-allocation--escalation-protocol)
-- [Canonical Spine: Idea to Ship](#canonical-spine-idea-to-ship)
+- [Engineering lifecycle](#engineering-lifecycle)
 - [Akashic OKF v0.2 Knowledge Vault](#akashic-okf-v02-knowledge-vault)
 - [Layer Catalog](#layer-catalog)
   - [1. Spine (Core Lifecycle)](#1-spine-core-lifecycle)
@@ -46,7 +46,7 @@ flowchart TD
         Orchestrator -->|Compiles DAG| HerdrMgr[Herdr Worktree Multiplexer]
         HerdrMgr -->|Dispatches Phase 1| LaneA[Lane A: Git Worktree]
         HerdrMgr -->|Dispatches Phase 1| LaneB[Lane B: Git Worktree]
-        LaneA -->|Kickoff Brief / Receipt| Gate1{Phase 1 Verification Gate}
+        LaneA -->|Kickoff Brief / Receipt| Gate1{Stage 1 Lane checks}
         LaneB -->|Kickoff Brief / Receipt| Gate1
         Gate1 -->|PASSED| HerdrMgr
         HerdrMgr -->|Dispatches Phase 2| LaneC[Lane C: Integration Worktree]
@@ -69,13 +69,13 @@ flowchart TD
     end
 
     LaneC --> Gate2{Stage 2 Integration Gate}
-    Gate2 -->|PASSED| Ship([Merged to Main])
+    Gate2 -->|PASSED| Review([Independent review and human merge decision])
 ```
 
 ### Tier 1: Cross-Session Worktree Multiplexer (Herdr Lanes)
 - **Isolated Worktrees**: Every major workstream runs inside its own Git worktree on an independent branch (`lane/<topic>-<lane>`).
 - **Structured Artifact Handoffs**: Worktrees do not share uncommitted filesystem state. The Orchestrator issues an immutable **Kickoff Brief** (`/tmp/handoff-<session>-<lane>.md`), and each lane responds with a signed **Completion Receipt** (`/tmp/handoff-<session>-<lane>-result.md`).
-- **Phase Gates**: Dependencies between tickets are resolved by `to-tickets/scripts/compile_dag.py` into topological phases. Phase $N+1$ worktrees only launch once all Phase $N$ lanes declare `VERDICT: PASSED`.
+- **DAG Phases** — `to-tickets/scripts/compile_dag.py` groups Tickets by dependency. Start the next group only when every Lane in the current group passes Stage 1 with supporting evidence.
 
 ### Tier 2: In-Session Specialist Subagents
 Within any given workspace, the active session acts as an orchestrator and **does not edit code directly**. All mutations are delegated to role-bounded specialist subagents:
@@ -99,27 +99,29 @@ Within any given workspace, the active session acts as an orchestrator and **doe
 
 ---
 
-## Canonical Spine: Idea to Ship
+## Engineering lifecycle
 
-The backbone of `pedroca-skills` is a 6-stage delivery pipeline turning ambiguity into verified production code:
+**Research → Plan → Implement → Verify** describes how to evaluate an engineering change. The six skills below form the default delivery workflow. Use only the steps the task needs. A small fix can stay in one session. A research or review request ends with its findings.
 
-```mermaid
-flowchart LR
-    G[1. grill-with-docs] --> S[2. to-spec]
-    S --> T[3. to-tickets]
-    T --> H[4. herdr-orchestration]
-    H --> I[5. implement]
-    I --> C[6. code-review]
-    C --> V{Integration Gate}
-    V -->|PASSED| Done([Ship])
-```
+| Phase | What to establish | Typical work |
+| --- | --- | --- |
+| Research | What should change, what happens today and what remains uncertain? | Check sources, tests and earlier decisions. Use `align-with-docs` for intent and agreed terms. |
+| Plan | Which outcomes count as success and what would disprove them? | Record scope, acceptance criteria and checks with `to-spec` and `to-tickets`. |
+| Implement | What is the smallest change that meets the plan? | Use `implement` for one scope. Use `herdr-orchestration` for multiple Lanes. Run focused tests during each slice. |
+| Verify | Does the final change satisfy the original criteria? | Run the project gate. Compare the diff and evidence with the plan in an independent `code-review`. |
 
-1. **`grill-with-docs`**: A relentless Socratic interview that stress-tests requirements, captures domain terms in `CONTEXT.md`, and scaffolds foundational Architecture Decision Records (ADRs) under `docs/adr/`.
-2. **`to-spec`**: Synthesizes the interview and decisions into an Open Knowledge Format v0.2 Specification document under `docs/specs/<topic>.md`.
+For a defect, return to Implement. If the criteria are insufficient, return to Plan. If a premise is false, return to Research. Repeat affected checks after edits.
+
+### Default skills
+
+A DAG Phase groups Tickets by dependency. Stage 1 checks an individual Lane. Stage 2 checks the integrated change. Each check can expose a problem in any Lifecycle Phase.
+
+1. **`align-with-docs`** aligns on the intended outcome and boundaries. It records agreed terms in `CONTEXT.md` and architectural decisions in the configured Vault.
+2. **`to-spec`** synthesizes the intent, examples and decisions into an Open Knowledge Format v0.2 Spec under `docs/specs/<topic>.md`.
 3. **`to-tickets`**: Decomposes the specification into vertical, tracer-bullet OKF v0.2 Ticket nodes under `docs/tickets/<topic>/` with forward-only blocking relations (`depends_on`). Compiles dependencies into a topological execution DAG via `compile_dag.py`.
 4. **`herdr-orchestration`**: Reads the compiled DAG and dispatches parallel execution lanes across isolated Git worktrees under Herdr multiplexer workspaces.
-5. **`implement`**: Executes bounded tickets using strict Red-Green-Refactor TDD slices, specialist subagents (`fixer`, `runner`), and Stage 1 verification gates.
-6. **`code-review`**: Conducts a parallel tri-axis evaluation across **Standards** (lint/style), **Spec Conformance** (acceptance criteria verification), and **Complexity** (algorithmic time/space analysis).
+5. **`implement`** produces a bounded change through test-driven slices. Focused checks give early feedback. A separate runner checks the complete change.
+6. **`code-review`** evaluates standards, Spec conformance and complexity. A human reviews the diff and test seams before a merge to the default branch.
 
 ---
 
@@ -163,9 +165,9 @@ docs/
 - `supported_by`: Links tickets back to their parent specification (`docs/specs/<topic>.md`).
 - `supersedes`: Explicit lineage tracking between ADRs.
 
-Deterministic verification:
+For Vault edits, require a successful command and a top-level JSON result of `valid: true`.
 ```bash
-akashic lint --strict --vault docs
+akashic lint --strict --vault docs --json
 ```
 
 ---
@@ -175,11 +177,11 @@ akashic lint --strict --vault docs
 All 77 skills are organized into 8 functional layers under `skills/`:
 
 ### 1. Spine (Core Lifecycle)
-*Canonical end-to-end delivery workflow from interview to review.*
+*The default skills support the four [Lifecycle Phases](#engineering-lifecycle).*
 
 | Skill | Path | Description |
 |---|---|---|
-| `grill-with-docs` | `skills/spine/grill-with-docs` | Socratic interview to sharpen plans, capturing domain terms in `CONTEXT.md` and bootstrapping ADRs. |
+| `align-with-docs` | `skills/spine/align-with-docs` | Aligns on intent and records agreed domain terms and architectural decisions. |
 | `to-spec` | `skills/spine/to-spec` | Synthesizes current conversation into a comprehensive OKF v0.2 specification document in `docs/specs/`. |
 | `to-tickets` | `skills/spine/to-tickets` | Decomposes specifications into tracer-bullet tickets with explicit dependencies and compiles topological DAGs. |
 | `herdr-orchestration` | `skills/spine/herdr-orchestration` | Coordinates multi-lane parallel implementation across isolated Git worktrees in Herdr multiplexer workspaces. |
@@ -231,9 +233,9 @@ All 77 skills are organized into 8 functional layers under `skills/`:
 | `herdr` | `skills/engineering/herdr` | Controls Herdr terminal multiplexer workspaces, panes, commands, and multi-agent coordination. |
 | `wizard` | `skills/engineering/wizard` | Generates interactive bash wizards that guide humans through privileged credentials or cloud operations. |
 | `teach` | `skills/engineering/teach` | Explains complex engineering mechanisms, invariants, and algorithms with clarity. |
-| `to-questionnaire` | `skills/engineering/to-questionnaire` | Transforms complex ambiguous requirements into structured multi-choice qualification questionnaires. |
-| `grill-me` | `skills/engineering/grill-me` | Interactive interrogation to uncover hidden assumptions and clarify edge cases in technical proposals. |
-| `grilling` | `skills/engineering/grilling` | Relentless adversarial challenge skill to stress-test designs and architectural trade-offs. |
+| `to-questionnaire` | `skills/engineering/to-questionnaire` | Drafts a Markdown questionnaire focused on what one recipient can contribute to a decision. |
+| `align-intent` | `skills/engineering/align-intent` | Clarifies intent without editing files. Asks only about choices that affect the outcome or boundaries. |
+| `stress-test` | `skills/engineering/stress-test` | Challenges a plan with counterexamples on explicit request. Recommends a check that could change the verdict. |
 | `wait-what` | `skills/engineering/wait-what` | Pauses execution when encountering suspicious patterns, asking clarifying sanity checks. |
 | `writing-for-agents` | `skills/engineering/writing-for-agents` | Authoring guidelines for high-precision, unambiguous prompt contracts and agent specifications. |
 | `prompt-audit` | `skills/engineering/prompt-audit` | Audits model-facing text and proposes changes backed by deployment evidence. |
@@ -324,7 +326,7 @@ When uncertain where to start, invoke `ask-pedroca`:
 ```bash
 /ask-pedroca
 ```
-It interrogates your intent and routes you to the exact skill or workflow required.
+It uses your goal and constraints to recommend a skill or workflow.
 
 ### 3. Onboard a Repository
 To initialize a project with the Pedroca Skills framework:
@@ -366,17 +368,13 @@ python3 skills/spine/to-tickets/scripts/compile_dag.py \
 
 ## Verification Gates & Test Suite
 
-The repository maintains an automated, deterministic test suite verifying contract integrity, DAG compilation, OKF frontmatter validation, and vault hygiene:
+Run the repository gate from the checkout root.
 
 ```bash
-# Run full pytest test suite (42 tests)
-pytest tests/ -v
-
-# Run strict Akashic vault linter
-akashic lint --strict --vault docs
+./tools/verify.sh
 ```
 
-All 42 tests in `tests/` pass with zero warnings, covering:
+The gate runs the tests and checks the strict Akashic JSON report. A pass applies to the tested state. Record any untested acceptance criteria separately. The suite includes these checks.
 - `test_compile_dag.py`: Topological phase sorting, branching, cycle detection, missing target validation, and CLI invocation.
 - `test_herdr_orchestrator.py`: Lane classification, prompt generation, kickoff brief compilation, and receipt verification.
 - `test_okf_bootstrap.py`: `config/akashic.toml` initialization, ADR/Spec/Ticket generation, and negative lint rejection.
@@ -387,12 +385,12 @@ All 42 tests in `tests/` pass with zero warnings, covering:
 
 ## Standards & Conventions
 
-1. **The Orchestrator Never Edits Code Directly**: The primary session plans, interviews, and coordinates. All implementation diffs are executed by `fixer` or `craftsman` inside bounded worktrees or TDD loops.
-2. **Deterministic Verification Gates**: No lane or task is marked complete without an explicit `VERDICT: PASSED` returned by test execution.
+1. **The Orchestrator Never Edits Code Directly**: The primary session plans, aligns on intent, and coordinates. All implementation diffs are executed by `fixer` or `craftsman` inside bounded worktrees or TDD loops.
+2. **Verification Gates** — Require the command, result and checked state behind a passing verdict. A Ralph checkpoint may preserve a failed attempt. Only a passing run can advance.
 3. **Strict Forward-Only Dependencies**: Tickets only declare blocking edges (`depends_on`) against completed or lower-phase prerequisites. Cycles are strictly forbidden.
 4. **Unambiguous Specifications**: Text contracts, briefs, and error messages conform to ASD-STE100 principles for zero-hallucination agent interpretation.
 5. **Tool Budget by Execution Role**: Act Role agents (`fixer`, `craftsman`, Ralph Loop workers) get `read`, `write`, `edit`, and `bash`, and reach the code graph through the `akashic graph` CLI. Only Discovery Role agents (`oracle`, `librarian`, `research`) attach MCP servers.
-6. **Context Hygiene**: Sessions stay below ~40% context utilization and reset between Research, Plan, and Implement. Agents receive only exit status and failing diagnostics, never passing logs. Doc claims are verified against live source before they drive a change.
+6. **Context hygiene** — Reassess near 40% utilization. Preserve findings, decisions and evidence before transferring work or resetting. Summarize failures and keep full logs separate.
 7. **Verification Sovereignty**: The context that wrote a change never approves it. A human reads the diff and the test seams before merge.
 8. **Substrate First**: Ralph Loops run only in repositories with a reproducible toolchain and a fast deterministic test wall, and no agent run combines private data, untrusted content, and an open network channel.
 
@@ -406,9 +404,10 @@ The framework's doctrine lives in the repository Vault as OKF v0.2 ADRs:
 |---|---|
 | [`0001`](docs/adr/0001-pedroca-skills-akashic-herdr-architecture.md) | Akashic Vault as artifact store; `herdr-orchestration` owns multi-lane work, `/implement` owns single-scope execution. |
 | [`0002`](docs/adr/0002-tool-budget-by-execution-role.md) | Tool budget set by Execution Role: minimal Act tools, targeted Discovery MCP. |
-| [`0003`](docs/adr/0003-context-hygiene-contract.md) | 40% context ceiling, R.P.I. phase resets, error compaction, Primary Source Rule. |
-| [`0004`](docs/adr/0004-execution-mode-routing-and-verification-sovereignty.md) | Deterministic Workflow vs. Ralph Loop vs. Interactive Session routing; no self-approval; human diff and test-seam sign-off. |
+| [`0003`](docs/adr/0003-context-hygiene-contract.md) | Context hygiene. Superseded by ADR-0006. |
+| [`0004`](docs/adr/0004-execution-mode-routing-and-verification-sovereignty.md) | Execution modes and independent acceptance. Superseded by ADR-0006. |
 | [`0005`](docs/adr/0005-substrate-first-onboarding.md) | Substrate readiness before autonomy, *Lehrwerkstatt* feedback, active un-learning, Lethal Trifecta boundary. |
+| [`0006`](docs/adr/0006-engineering-lifecycle.md) | Four Lifecycle Phases, proportionate handoffs and evidence for delivery. |
 
 ---
 

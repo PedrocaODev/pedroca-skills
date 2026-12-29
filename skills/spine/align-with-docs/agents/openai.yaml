@@ -1,0 +1,5 @@
+interface:
+  display_name: "Align with Docs"
+  short_description: "Align on intent and record agreed terms and decisions"
+policy:
+  allow_implicit_invocation: true

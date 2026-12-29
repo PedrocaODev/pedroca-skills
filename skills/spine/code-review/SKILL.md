@@ -3,7 +3,7 @@ name: code-review
 description: Review the changes since a fixed point (commit, branch, tag, or merge-base) along three axes — Standards (does the code follow this repo's documented coding standards?), Spec (does the code match what the originating issue/spec asked for?), and Complexity (what time and space costs do the changed algorithmic paths have?). Runs all three reviews in parallel sub-agents; Spec skips when no spec is available, while Complexity always runs. Reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to "review since X".
 ---
 
-Three-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Review the changes against a fixed point along three axes.
 
 - **Standards** — does the code conform to this repo's documented coding standards?
 - **Spec** — does the code faithfully implement the originating issue / spec?
@@ -11,17 +11,20 @@ Three-axis review of the diff between `HEAD` and a fixed point the user supplies
 
 All three axes run as **parallel sub-agents** so they don't pollute each other's context. Spec skips only when no spec is available; Complexity always runs. This skill aggregates their findings and assessments separately.
 
+In Verify, review the final diff independently of its author. Compare reported commands and results with the planned criteria and the actual revision. Identify missing, stale or inconclusive evidence. A favorable review cannot substitute for an unrun check.
+
 The repository configuration and issue tracker conventions are defined in `config/akashic.toml` — run `/setup-pedroca-skills` if `config/akashic.toml` is missing.
 
 ## Process
 
 ### 1. Pin the fixed point
 
-Whatever the user said is the fixed point — a commit SHA, branch name, tag, `main`, `HEAD~5`, etc. If they didn't specify one, ask for it.
+Use the requested comparison. For an uncommitted change or pre-commit review, default to the current `HEAD` as the baseline. For a branch review, use the agreed base ref. Ask only if the baseline is unclear.
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
+- **Working tree** — Capture `git diff HEAD --` and `git ls-files --others --exclude-standard`. Include staged, unstaged and in-scope new files. Inspect new files as additions. For a staged-only request use `git diff --cached --` and the index versions.
+- **Committed changes** — Capture `git diff <fixed-point>...HEAD` and `git log <fixed-point>..HEAD --oneline`. Use the merge base for the comparison.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here — not inside the parallel sub-agents.
+Resolve the baseline and check that the selected changes exist. A new file alone can be the entire change. Give all three reviewers the same scope, commands, new files and commit list. For an empty scope, report that there is nothing to review.
 
 ### 2. Identify the spec source
 
@@ -72,7 +75,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 **Complexity sub-agent prompt** — include:
 
-- The exact captured `git diff <fixed-point>...HEAD` command and `git log <fixed-point>..HEAD --oneline` commit list. Treat the fixed-point / merge-base versions as the before baseline.
+- The captured comparison from step 1, including new files. Use its baseline for the before version.
 - The brief: "Inspect every changed algorithmic path, plus relevant callers and callees, against its merge-base version. For each changed path, give a compact assessment even when there is no finding: define input sizes such as `n` and `m`; state before and after worst-case, expected, or amortized time and peak auxiliary-space Big-O, labelling the assumption; account separately for output size and retained memory such as caches, allocations/copies, and recursion depth. Consider nested or repeated scans, sorting, library-operation costs, and per-item DB/network calls; distinguish call counts from latency. Mark unavailable baselines, nonalgorithmic changes, and other unknowns explicitly as unknown or not applicable. For each actionable finding, cite file and line, explain the changed cost and why it matters at a realistic scale supported by repository constraints, propose the smallest behavior-preserving improvement, and state its time/space tradeoff. Do not call every O(n²) bound or inferred bound a measured regression, and do not invent workloads or benchmarks. Keep all changed-path assessments; do not use a word cap that can drop them."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report. Complexity is never skipped for lack of a spec.
@@ -82,6 +85,8 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 Present the three reports under `## Standards`, `## Spec`, and `## Complexity` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings — the three axes are deliberately separate (see _Why three axes_). For Complexity, retain its compact assessment rows even when they contain no finding. Counts are counts of actionable findings only: do not count pass, unknown, skipped, not-applicable, or no-finding assessment rows. Keep unknown and skipped distinct from pass, and mark the Spec axis skipped when no spec exists.
 
 End with a one-line summary: total actionable findings per axis, each axis's status (`pass`, `fail`, `unknown`, or `skipped` as applicable), and the worst issue _within each axis_ (if any). Don't pick a single winner across axes — that is the reranking the separation exists to prevent.
+
+For each blocking finding, identify the next action. Revisit Research for a false assumption, Plan for a missing criterion, or Implement for a defect. Require new evidence for affected checks after edits.
 
 ### 6. Ratchet repeats
 

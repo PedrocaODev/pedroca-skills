@@ -18,23 +18,30 @@ The core development lifecycle flows through the **Canonical Spine**, supported 
 
 ## The Canonical Spine: Idea → Ship
 
-The standard pipeline for designing, ticketing, implementing, and verifying features:
+Use **Research → Plan → Implement → Verify** to identify the next missing outcome. Start from the evidence already available. Stop at the requested phase for research, planning or review alone.
+
+- **Research** establishes intent, current behavior and uncertainty. Use `align-intent` for a read-only discussion.
+- **Plan** connects acceptance criteria to checks. For non-trivial changes, use `verification-planning` before coding.
+- **Implement** makes the scoped change and runs focused tests. Use Herdr only for multiple Lanes.
+- **Verify** checks the final state independently against the Plan. Return to Research for a false premise, Plan for missing criteria or Implement for a defect.
+
+The default skill sequence supports those phases. Select the relevant skills for this task.
 
 ```text
-grill-with-docs ──► to-spec ──► to-tickets ──► herdr-orchestration ──► implement ──► code-review
+align-with-docs ──► to-spec ──► to-tickets ──► herdr-orchestration ──► implement ──► code-review
 ```
 
-1. **`grill-with-docs`** — Requirements discovery and interview.
-   Sharpen raw ideas into clear requirements through Socratic questioning within a repository working directory. Persists domain concepts into `CONTEXT.md` and records architectural decisions in `docs/adr/`.
+1. **`align-with-docs`** — Intent alignment and documentation.
+   Clarify the intended outcome and boundaries. Record agreed terms in `CONTEXT.md` and architectural decisions in the configured Vault.
 2. **`to-spec`** — Specification synthesis.
-   Synthesize the grilled conversation and domain models into a canonical `Spec` document (`docs/specs/<topic>.md`) registered in the repository's Akashic `Vault` using Open Knowledge Format (OKF v0.2).
+   Synthesize the intent, examples and decisions into a canonical `Spec` document (`docs/specs/<topic>.md`) registered in the repository's Akashic `Vault` using Open Knowledge Format (OKF v0.2).
 3. **`to-tickets`** — Work breakdown and DAG compilation.
    Decompose the `Spec` into vertical tracer-bullet `Ticket` artifacts in `docs/tickets/<topic>/`. Each `Ticket` defines explicit acceptance criteria and `depends_on` blocking edges. Compiles the dependency graph into an execution DAG for orchestrating parallel work.
 4. **`herdr-orchestration`** — Multi-lane coordination across isolated worktrees.
    The `Orchestrator` provisions an isolated Git worktree and Herdr workspace (`Lane`) for each independent workstream. For each `Lane`, the `Orchestrator` generates a `Kickoff Brief` (`/tmp/handoff-<session>-<lane>.md`) specifying scope, allowed paths, upstream dependencies, and Stage 1 verification commands.
-5. **`implement`** — Workstream execution within a Lane.
-   Executes a `Ticket` within its designated `Lane` using test-driven development (TDD). Employs in-session `Specialist Subagent` delegation (`fixer` for code modifications, `runner` for Stage 1 verification). Once Stage 1 verification passes (`VERDICT: PASSED`), the `Lane` emits a structured `Completion Receipt` (`/tmp/handoff-<session>-<lane>-result.md`).
-6. **`code-review`** — Three-axis verification gate.
+5. **`implement`** — Bounded execution for one scope, with or without a Lane.
+   Use TDD for each slice. A separate `runner` checks the completed change. In a Lane, record Stage 1 evidence in its `Completion Receipt`.
+6. **`code-review`** — Independent review of the final change.
    Audits the diff against a fixed point across three independent axes: **Standards** (repository conventions and Fowler smell baseline), **Spec** (implementation fidelity against the originating `Spec` and `Ticket`), and **Complexity** (algorithmic time/space Big-O analysis). Ensures changes are verified before integration.
 
 ---
@@ -57,7 +64,7 @@ Starting workflows that process raw inputs and merge onto the Canonical Spine:
 Ongoing architectural hygiene and code health:
 
 - **`improve-codebase-architecture`** — Codebase deepening and friction reduction.
-  Scans the repository for shallow modules, coupling leaks, and architectural friction to improve testability and AI-navigability. Uses deterministic Akashic Code Graph tools (`graph_god_nodes`, `graph_get_community`, `graph_blast_radius`, `akashic graph surprising`) as its primary discovery step before organic file exploration. Generates an interactive visual HTML report with before/after diagrams and walks through candidate refactors via structured grilling.
+  Scans the repository for shallow modules, coupling leaks, and architectural friction to improve testability and AI-navigability. Uses deterministic Akashic Code Graph tools (`graph_god_nodes`, `graph_get_community`, `graph_blast_radius`, `akashic graph surprising`) as its primary discovery step before organic file exploration. Generates an interactive visual HTML report with before/after diagrams and walks through candidate refactors by clarifying the intended outcome and constraints.
 - **Single-session post-mortem and environment tuning** → **`retro`**.
   Conducts a focused retrospective on a coding session (session transcript, Herdr lane handoff, or Git history). Diagnoses immediate friction, auditing navigation pointers, mechanical guardrails, reviewer standards in `CODING_STANDARDS.md`, steering files (`AGENTS.md`), tool economy, and information access to tune future agent runs.
 
@@ -82,8 +89,9 @@ Core configuration, domain modeling, and knowledge graph infrastructure:
 
 Specialized tools and procedures that operate outside the main linear flow:
 
-- **`grill-me`** — Stateless Socratic interview for refining plans, designs, or prose without modifying local files or creating `CONTEXT.md`.
-- **`grilling`** — The underlying interview primitive driving `grill-with-docs`, `triage`, `wayfinder`, and `improve-codebase-architecture`.
+- **`align-intent`** — Clarify the outcome and boundaries without editing files. `align-with-docs`, `triage`, `wayfinder` and `improve-codebase-architecture` use this skill.
+- **`to-questionnaire`** — User-invoked only. When a decision depends on someone else's input, draft questions for that person. The user controls delivery.
+- **`stress-test`** — User-invoked only. Challenge a plan with counterexamples and weigh the evidence for a change.
 - **`prototype`** — Fast, throwaway implementation to resolve state model or UI questions. Prototypes are retained on `prototype/<name>` branches as primary source artifacts.
 - **`research`** — Background research agent that queries authoritative external docs and APIs, capturing findings in a cited Markdown report.
 - **`resolving-merge-conflicts`** — Intent-based Git merge and rebase conflict resolution, reconciling conflicting hunks against their original commits.
@@ -100,7 +108,7 @@ Before starting work, pick the **Execution Mode** with the first matching rule:
 
 1. **Steps and order known in advance, each with a checkable output** (scaffold an artifact, compile a DAG, run a lint) → **Deterministic Workflow**: run the script or command chain (`okf_bootstrap.py`, `compile_dag.py`). Use no agent loop.
 2. **A queue of well-specified Tickets, each with acceptance criteria and a test gate** (bugfix queue, repetitive migration) → **Ralph Loop**: one Ticket per fresh process, state only on disk, a test gate before every commit, and an iteration cap.
-3. **Exploratory, ambiguous, or design-heavy work** → **Interactive Session**: `grill-with-docs`, `diagnosing-bugs`, `wayfinder`, or `improve-codebase-architecture`, with the phase discipline below.
+3. **Exploratory, ambiguous, or design-heavy work** → **Interactive Session**: `align-with-docs`, `diagnosing-bugs`, `wayfinder`, or `improve-codebase-architecture`, with the phase discipline below.
 4. **None of the rules match cleanly** → the work is under-specified. Run an Interactive Session until it can be written as Tickets.
 
 Before choosing a Ralph Loop, confirm the repository has a fast deterministic test wall (`setup-pedroca-skills` substrate checklist).
@@ -120,22 +128,21 @@ Before choosing a Ralph Loop, confirm the repository has a fast deterministic te
 
 ## Context Hygiene & Phase Boundaries
 
-### The 40% Ceiling
-Reasoning quality drops well before the context window is full. Keep a session below about **40% context utilization**; above it is the **Dumb Zone**. Measure utilization as a fraction of the window, not as a fixed token count.
+### Proportionate transitions
 
-Work in **R.P.I.** phases: Research → Plan → Implement. At each phase boundary, write the output to a durable artifact (research note, `Spec`, `Ticket`, `Handoff`) and start the next phase in fresh context. Once Tickets exist, clear the session or delegate execution to isolated `Lane`s.
+Keep a small change in one session. Reassess context use near 40%. For longer work, preserve findings, decisions and evidence in the current Spec, Ticket or Handoff. A context reset is useful when work changes hands or earlier exploration obscures the next step. Keep independent review separate from authoring.
 
 ### Context Rules
 - **Compact errors**: tool output that comes back to an agent holds only the exit status and the smallest failing diagnostics. Passing output and full logs stay out of context; write them to a file and pass the path.
 - **Primary Source Rule**: an agent that read a doc inherits the doc's staleness. Verify `Spec`, ADR, `Ticket`, and `Handoff` claims against live code, tests, and command output before acting on them. When they disagree, report the disagreement; the primary source wins unless the doc records a deliberate migration target.
 
 ### Phase Boundary Operations
-At a phase boundary, or when the session nears the 40% ceiling, transition using one of five deliberate operations:
+Choose a transition that preserves the information the next step needs.
 
 1. **Continue**: Keep the current session. Use when utilization is well below 40% and the next step builds directly on the conversation.
-2. **Clear** (`/clear`): Reset the session. Use when moving from planning to implementation (`to-tickets` → `implement`); the Tickets in the `Vault` are self-contained and the prior conversation is disposable.
+2. **Clear** (`/clear`) — Reset after saving the necessary state when the next task can proceed from a self-contained Ticket.
 3. **Handoff** (`/handoff`): Write a structured transition document (`/tmp/handoff-*.md`). Use when moving work to a different worktree or harness, or when the `Orchestrator` produces a `Kickoff Brief` for a `Lane`.
-4. **Compact** (`/compact`): Condense the conversation to recover headroom when a design session nears the 40% ceiling but its output cannot yet be written into a `Spec` or `Ticket`.
+4. **Compact** (`/compact`) — Within a phase, condense the conversation when context pressure rises and a handoff is premature.
 5. **Specialist Subagent** (`invoke_subagent`): Delegate a self-contained, bounded task to an in-session `Specialist Subagent` (`fixer`, `craftsman`, `runner`, `integrator`, `librarian`, `evaluator`, `oracle`, `council`). The subagent returns a distilled result, which keeps the `Orchestrator` context lean.
 
 ---
@@ -143,11 +150,11 @@ At a phase boundary, or when the session nears the 40% ceiling, transition using
 ## Domain Glossary Reference (`CONTEXT.md`)
 
 When authoring documents or communicating within this ecosystem, strictly follow canonical terms:
-- **`Orchestrator`**: The coordinating agent session managing plans, interviews, and DAG execution without directly editing application code.
+- **`Orchestrator`**: The coordinating agent session managing intent, plans, and DAG execution without directly editing application code.
 - **`Lane`**: A Tier-1 isolated Git worktree and Herdr workspace (`lane/<topic>-<lane>`) executing a bounded workstream.
 - **`Specialist Subagent`**: A Tier-2 role-bounded in-session agent (`fixer`, `craftsman`, `runner`, `integrator`, `librarian`, `evaluator`, `oracle`, `council`).
 - **`Vault`**: The repository's documentation store governed by Akashic, holding OKF v0.2 Markdown nodes with typed frontmatter and relational edges.
 - **`Spec`**: A canonical design artifact (`docs/specs/<topic>.md`) defining requirements, user stories, and technical decisions.
 - **`Ticket`**: A tracer-bullet work item (`docs/tickets/<topic>/`) with explicit dependencies and acceptance criteria.
 - **`Kickoff Brief`**: The input contract (`/tmp/handoff-<session>-<lane>.md`) defining a `Lane`'s scope, allowed files, and verification criteria.
-- **`Completion Receipt`**: The output contract (`/tmp/handoff-<session>-<lane>-result.md`) certifying completion, commit hashes, modified files, and Stage 1 test verdicts.
+- **`Completion Receipt`** — A Lane records its outcome, changes, commits and Stage 1 evidence in `/tmp/handoff-<session>-<lane>-result.md`. The Orchestrator checks that evidence before accepting the Lane.

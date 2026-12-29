@@ -58,13 +58,27 @@ step() {
   fi
 }
 
+# Akashic can exit successfully with an invalid report. pipefail also catches CLI errors.
+verify_vault() {
+  akashic lint --strict --json "$@" | python3 -c '
+import json, sys
+try:
+    report = json.load(sys.stdin)
+except ValueError:
+    sys.exit("Invalid Akashic JSON report")
+if not isinstance(report, dict) or report.get("valid") is not True:
+    print(json.dumps(report, indent=2))
+    sys.exit("Akashic did not confirm vault validity")
+'
+}
+
 # --- BEGIN STEPS (edit for this repository) ---
 # Examples (keep each step quiet; the gate already silences passing output):
 #   step format  ./gradlew spotlessCheck --quiet
 #   step unit    ./gradlew testDebugUnitTest --quiet
 #   step tests   python -m pytest tests/ -q
 #   step cargo   cargo test --quiet
-#   step vault   akashic lint --strict --vault docs
+#   step vault   verify_vault --vault docs
 # --- END STEPS ---
 
 if [ "$STEP_COUNT" -eq 0 ]; then

@@ -28,8 +28,10 @@ Coordinate parallel engineering initiatives across isolated Git worktrees groupe
    - The orchestrator never absorbs raw Lane agent conversation turns or verbose build logs.
    - State is transferred via Kickoff Briefs (`/tmp/handoff-<session>-<lane>.md`) and Completion Receipts (`/tmp/handoff-<session>-<lane>-result.md`).
 4. **Fail-Safe Verification Gates**:
-   - **Stage 1 Verification Gate (Lane Self-Verification)**: Each Lane agent tests its own code inside its worktree before reporting completion. Bounded remediation (max 2 retries) handles self-healing.
-   - **Stage 2 Verification Gate (Integration Verification)**: The orchestrator validates the combined changeset on a dedicated integration branch before delivery.
+   - **Stage 1 Verification Gate** — Check each Lane in its own worktree. A separate runner records evidence against the Kickoff Brief. The author can run focused checks during Implement.
+   - **Stage 2 Verification Gate** — An independent reviewer checks the combined diff and integration results. Passing all Lane gates alone cannot establish integration success.
+
+A DAG Phase schedules Lanes. Each Lane uses the relevant parts of Research → Plan → Implement → Verify. Preserve the agreed criteria across transfers. A checkpoint preserves work, even after a failed attempt.
 
 ---
 
@@ -202,7 +204,7 @@ Lane fields (matching `LaneConfig` in [`subagent/orchestrator.py`](subagent/orch
 - `description`: Bounded responsibility and deliverable.
 - `paths`: Strictly bounded file paths/patterns the lane is authorized to mutate.
 - `dependencies`: Prerequisite lane names whose Completion Receipts must be provided.
-- `stage1_test`: Self-verification test command run inside the worktree before declaring completion.
+- `stage1_test`: Planned Stage 1 check run inside the worktree before declaring completion.
 - `required_skills`: Project skills required for the lane.
 
 ---
@@ -315,20 +317,20 @@ None (Root Phase Lane)
 </IF_IMPLEMENTATION_LANE>
 
 ## Stage 1 Verification Criteria
-Before declaring completion, run and pass within this worktree:
+Have a separate runner evaluate the planned outcome in this worktree. If no command applies, record the agreed observation.
 ```bash
 <STAGE_1_TEST_COMMAND>
 ```
 
 ## Completion Protocol
-1. Commit all completed work to branch `<LANE_BRANCH>`.
+1. After successful checks and authorization, commit completed work to `<LANE_BRANCH>`. Record a failure or blocker without claiming successful delivery.
    - Delegate staging, commit formatting, and tracker evidence to `integrator` using `/pr`.
 2. Write a completion receipt to `/tmp/handoff-<SESSION_ID>-<LANE>-result.md` adhering to the required schema:
-   - `VERDICT`: `PASSED` or `FAILED`
+   - `VERDICT` — `PASSED`, `FAILED` or `BLOCKED`
    - `WORKFLOW`: Declared workflow executed (mandatory `WORKFLOW: /implement` for implementation lanes)
    - `COMMITS`: List of commit hashes created
    - `FILES_MODIFIED`: List of modified file paths
-   - `STAGE_1_VERIFICATION`: Exact test commands executed and output summary
+   - `STAGE_1_VERIFICATION` — Use nested bullets for `State`, `Command`, `Expected`, `Result` and `Gaps`. Record `Result: exit 0 - <summary>` for a passing command, or `Result: observed - <summary>` for an agreed manual observation.
    - `EXPORTED_CONTRACTS`: APIs, types, or interfaces produced for downstream lanes
 3. Reply to notify completion.
 ```
@@ -339,9 +341,9 @@ Submit work prompts to all lanes in the active phase simultaneously adhering to 
 ```bash
 # Conditionally prefix with /implement for implementation lanes
 if [ "$LANE_TYPE" = "implementation" ] || echo "$REQUIRED_SKILLS" | grep -qw "implement"; then
-  PROMPT="/implement Execute the task specified in /tmp/handoff-${SESSION_ID}-${LANE}.md. Read the kickoff brief, strictly adhere to the /implement workflow (TDD, regular typechecking, and pre-commit code review), implement changes within your assigned file boundaries, execute Stage 1 self-verification, commit your work to branch $(git rev-parse --abbrev-ref HEAD) via integrator using /pr, and write the completion receipt to /tmp/handoff-${SESSION_ID}-${LANE}-result.md. Reply when complete."
+  PROMPT="/implement Execute the task specified in /tmp/handoff-${SESSION_ID}-${LANE}.md. Read the kickoff brief, strictly adhere to the /implement workflow (TDD, regular typechecking, and pre-commit code review), implement changes within your assigned file boundaries, obtain independent Stage 1 evidence, then if authorized commit verified work to branch $(git rev-parse --abbrev-ref HEAD) via integrator using /pr, and write the completion receipt to /tmp/handoff-${SESSION_ID}-${LANE}-result.md. Reply when complete."
 else
-  PROMPT="Execute the task specified in /tmp/handoff-${SESSION_ID}-${LANE}.md. Read the kickoff brief, execute changes within your assigned file boundaries, execute Stage 1 self-verification, commit your work to branch $(git rev-parse --abbrev-ref HEAD) via integrator using /pr, and write the completion receipt to /tmp/handoff-${SESSION_ID}-${LANE}-result.md. Reply when complete."
+  PROMPT="Execute the task specified in /tmp/handoff-${SESSION_ID}-${LANE}.md. Read the kickoff brief, execute changes within your assigned file boundaries, obtain independent Stage 1 evidence, then if authorized commit verified work to branch $(git rev-parse --abbrev-ref HEAD) via integrator using /pr, and write the completion receipt to /tmp/handoff-${SESSION_ID}-${LANE}-result.md. Reply when complete."
 fi
 
 herdr agent prompt "$LANE" "$PROMPT" --wait --timeout 600000 &
@@ -414,36 +416,36 @@ if [ ! -f "$RECEIPT_FILE" ]; then
 fi
 ```
 
-Validate the Completion Receipt contents against the verification rules defined in `LaneOrchestrator.verify_lane_receipt` in [`subagent/orchestrator.py`](subagent/orchestrator.py):
+Use `LaneOrchestrator.verify_lane_receipt` in [`subagent/orchestrator.py`](subagent/orchestrator.py) to check the receipt fields. It cannot establish that the evidence is true. Compare the command or observation, expected outcome, result and gaps with the Kickoff Brief and the actual Lane state before accepting Stage 1.
 - Extract `VERDICT` (must match `PASSED`).
 - **Enforce Implementation Workflow Gate**: For implementation lanes (`type: "implementation"` or `"implement"` in `required_skills`), inspect the `WORKFLOW` field:
   - Must be present and start with an implementation workflow name, `implement` or `ralph` (case-insensitive, e.g. `WORKFLOW: /implement`, `WORKFLOW: implement`, or `WORKFLOW: ralph`).
   - If missing or not starting with one of them, reject Stage 1 Verification Gate:
     `"Stage 1 rejected: implementation lane did not execute /implement or ralph workflow"`.
-  - Non-implementation lanes (`docs`, `research`, `chore` without `implement` skill) pass on `VERDICT: PASSED` without requiring `WORKFLOW: implement`.
+- Non-implementation Lanes may omit the implementation workflow. All Lanes must provide evidence for their stated outcome. Missing evidence blocks advancement.
 - Extract list of commits created (`git -C "$WORKTREE_DIR" log --oneline "$BASE_BRANCH..$LANE_BRANCH"`).
 - Extract modified files list.
 
 ### 3.5 Bounded Retries on Stage 1 Failure
 If `VERDICT` is `FAILED` or Stage 1 Verification Gate failed:
-- **Maximum Retries**: Up to 2 fix attempts per lane.
-- Send remediation prompt:
+- Diagnose the first failed gate. For a false premise return to Research. For incomplete criteria return to Plan. For a defect allow one correction. Count earlier failures reported by the runner toward the same limit.
+- For a defect, send a remediation prompt.
   ```bash
-  herdr agent prompt "$LANE" "Stage 1 verification failed. Review test failures and fix the code: <failure_diagnostic>. Re-run Stage 1 verification and update /tmp/handoff-${SESSION_ID}-${LANE}-result.md." --wait --timeout 300000
+  herdr agent prompt "$LANE" "Stage 1 verification failed. Review test failures and fix the code: <failure_diagnostic>. Have a separate runner repeat Stage 1 verification and update /tmp/handoff-${SESSION_ID}-${LANE}-result.md." --wait --timeout 300000
   ```
-- If a lane fails after 2 fix attempts:
-  - Mark the lane as permanently failed.
+- After a second consecutive failed gate, stop direct fixes and escalate.
+  - Record the failed gate and preserve the diagnostic.
   - Halt all downstream phases that depend on this lane.
   - Report the failure to the user with the worktree path and logs for manual diagnosis.
 
 ### 3.6 Phase Synchronization Barrier
-Ensure **all** lanes in Phase $N$ report `VERDICT: PASSED` before launching any lanes in Phase $N+1$.
+Wait for every Lane in DAG Phase $N$ to pass Stage 1 with supporting evidence before launching DAG Phase $N+1$.
 
 ---
 
 ## Phase 4: Integration Delivery & Stage 2 Verification
 
-Once all DAG phases have completed successfully, consolidate the changes onto a dedicated integration branch and run comprehensive verification.
+Before integration, confirm authorization for branch creation and merges. For each Lane, compare the tested state with the branch tip and check for uncommitted changes. If a branch lacks the verified work, stop integration and report the gap. Recheck any change since verification. Delegate authorized Git operations to `integrator` using `/pr`.
 
 ### 4.1 Create Integration Branch
 In the primary repository working directory:
@@ -487,8 +489,8 @@ npm run test:integration
 npm test
 ```
 
-- If Stage 2 passes: Delegate final integration commit, PR/MR submission, and tracker evidence updates to `integrator` using `/pr`.
-- If Stage 2 fails: Inspect the regression, identify the conflicting lane contracts, apply a targeted fix, re-run Stage 2 verification, and commit via `integrator` using `/pr`.
+- If Stage 2 passes, review the combined diff and test seams in a fresh context. Delegate authorized delivery to `integrator` using `/pr`. Human sign-off is required for a default-branch merge.
+- If Stage 2 fails, apply the same diagnosis and two-attempt limit as Stage 1. Recheck the final combined state before delivery.
 
 ---
 
@@ -506,7 +508,7 @@ Display a comprehensive summary:
 - **Integration Branch**: [`integrate/<TOPIC>-<TS>`](file:///path/to/repo)
 - **Base Branch**: `<BASE_BRANCH>`
 - **Total Commits**: `<COUNT>`
-- **Verification**: Stage 1 (Passed across all lanes), Stage 2 (Passed on integration branch)
+- **Verification** — <Stage 1 and Stage 2 verdicts, tested revisions and gaps>
 
 ### Executed Lanes
 | Lane | Branch | Worktree Space | Worktree Directory | Stage 1 Verdict | Commits |

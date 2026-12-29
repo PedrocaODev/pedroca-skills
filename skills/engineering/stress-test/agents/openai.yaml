@@ -1,0 +1,5 @@
+interface:
+  display_name: "Stress Test"
+  short_description: "Challenge a plan with concrete counterexamples"
+policy:
+  allow_implicit_invocation: false

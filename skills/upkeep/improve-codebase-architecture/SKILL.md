@@ -1,6 +1,6 @@
 ---
 name: improve-codebase-architecture
-description: Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
+description: Find opportunities to deepen modules, present a visual HTML report and clarify the goal of the selected refactor.
 disable-model-invocation: true
 ---
 
@@ -65,15 +65,12 @@ End the report with a **Top recommendation** section: which candidate you'd tack
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
 
-Do NOT propose interfaces yet. After the file is written, ask the user: "Which of these would you like to explore?"
+If the request ends at the report, stop there. For further design, use the user's selected candidate. If the choice remains open, recommend a candidate and ask which one to explore.
 
-### 3. Grilling loop
+### 3. Align on the refactor
 
-Once the user picks a candidate, run the `/grilling` skill to walk the decision tree with them — constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
+Inspect the selected module's dependencies, tests and prior decisions. Reuse the user's goal and constraints. Use `/align-intent` only if different interpretations change the interface or the behavior that must survive.
 
-Side effects happen inline as decisions crystallize — run the `/domain-modeling` skill to keep the domain model current as you go:
+Keep proposed names and trade-offs in the report. For authorized documentation changes, use `/domain-modeling` to record settled terms and decisions. A rejected candidate warrants an ADR only if the reason meets that skill's criteria.
 
-- **Naming a deepened module after a concept not in `CONTEXT.md`?** Add the term to `CONTEXT.md`. Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `CONTEXT.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones.
-- **Want to explore alternative interfaces for the deepened module?** Run the `/codebase-design` skill and use its design-it-twice parallel sub-agent pattern.
+For alternative interfaces, use the design-it-twice pattern in `/codebase-design`.
